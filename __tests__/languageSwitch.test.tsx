@@ -5,6 +5,7 @@ import TabsLayout from '../app/(tabs)/_layout';
 import { AddForm } from '../features/new-download/AddForm';
 import { ProfileForm } from '../features/profiles/ProfileForm';
 import { useSettings } from '../features/settings/store';
+import { ConnChip } from '../shared/ConnChip';
 
 jest.mock('expo-router', () => {
   const { Text } = require('react-native');
@@ -13,6 +14,9 @@ jest.mock('expo-router', () => {
   return { Tabs, useRouter: () => ({}), useLocalSearchParams: () => ({}) };
 });
 jest.mock('expo-notifications', () => ({ setNotificationHandler: jest.fn() }));
+jest.mock('../core/rpc/ConnectionContext', () => ({
+  useConnection: () => ({ conn: null, state: 'connected', profile: null }),
+}));
 
 test('설정에서 언어를 바꾸면 탭 제목과 이미 열린 화면도 갱신된다', async () => {
   useSettings.getState().setLang('en');
@@ -33,6 +37,27 @@ test('설정에서 언어를 바꾸면 탭 제목과 이미 열린 화면도 갱
       expect(labels()).toEqual(expect.arrayContaining(expected));
     }
     expect(port().props.value).toBe('6880');
+  } finally {
+    await act(() => screen.unmount());
+  }
+});
+
+test('다운로드 연결 배지가 재연결 없이 선택한 언어로 갱신된다', async () => {
+  useSettings.getState().setLang('en');
+  let screen!: ReactTestRenderer;
+  await act(() => { screen = create(<ConnChip />); });
+  const label = () => screen.root.findByType(Text).props.children;
+  try {
+    expect(label()).toBe('Connected');
+    for (const [lang, expected] of [
+      ['ko', '연결됨'],
+      ['ja', '接続済み'],
+      ['zh', '已连接'],
+      ['en', 'Connected'],
+    ]) {
+      await act(() => useSettings.getState().setLang(lang));
+      expect(label()).toBe(expected);
+    }
   } finally {
     await act(() => screen.unmount());
   }
