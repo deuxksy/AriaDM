@@ -10,7 +10,6 @@
 - [통합 테스트](#통합-테스트)
 - [실기기 배포](#실기기-배포)
 - [E2E (Maestro)](#e2e-maestro)
-- [아키텍처 개요](#아키텍처-개요)
 
 ## 전제 조건
 
@@ -92,16 +91,3 @@ maestro test .maestro/pause-resume.yaml   # 상세 모달 일시정지/재개
 - URL은 `http://fileserver/slow/testfile.bin`(20KB/s 스로틀) — 빠른 경로는 1MB가 즉시 완료되어 active 노출·일시정지 탭과 경합함
 - 상세 화면 액션은 확인 Alert를 거치므로 각 액션을 2회 탭한다 (버튼 + Alert 확인)
 - 폼 입력 탭은 라벨 텍스트 매칭 기반이라 기기·언어에 따라 보정 필요 — 첫 실기 실행 시 캘리브레이션 전제
-
-## 아키텍처 개요
-
-```
-app/        — expo-router 라우팅 (tabs: 목록·추가·설정 / modal: 상세·프로필)
-core/       — rpc(aria2 JSON-RPC, WS+HTTP fallback)·notifications·iap
-features/   — 기능별 로직 (profiles, downloads, new-download, settings)
-shared/     — format·base64·i18n(ko/en/zh/ja)·theme·ThemeContext·ConnChip
-```
-
-- WebSocket 우선·장애 시 HTTP 폴링 fallback (degraded)
-- 상태 관리: zustand + react-query
-- 프로필 secret은 SecureStore(Keychain/Keystore) 저장

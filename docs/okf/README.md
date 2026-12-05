@@ -24,4 +24,6 @@
 
 ## Explanation
 
-이해 — 개념·설계 결정 논의. (준비 중: WebSocket+HTTP fallback 아키텍처)
+이해 — 개념·설계 결정 논의.
+
+- [아키텍처 개요](explanation/architecture.md) — 디렉터리 구조, WS+HTTP fallback, 상태 관리, secret 저장
