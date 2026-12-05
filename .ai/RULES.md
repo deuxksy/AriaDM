@@ -9,10 +9,11 @@
 ## 명령어 (pnpm만 사용 — npm/yarn 금지)
 
 - `pnpm start` / `pnpm android` / `pnpm ios` — Metro 및 앱 실행
-- `pnpm typecheck` — tsc --noEmit
+- `pnpm typecheck` — tsc --noEmit. `app/**`에 route 추가 후 새 경로를 못 찾으면 `pnpm start`를 1회 실행 — typed routes(`.expo/types/router.d.ts`)는 dev server만 재생성
 - `pnpm test` — 단위 테스트 (jest-expo, jest 29 고정 — jest-expo 57 호환)
 - `pnpm it:docker` — docker aria2 통합 테스트 (자동 기동/정리)
 - `pnpm it:heritage` — 운영 서버에서 다운로드를 추가·제어하고 패턴으로 파일·대기열 항목을 정리한다. 운영 테스트를 요청받은 경우 실행한다. secret은 SSH로 런타임 조회한다.
+- `maestro test .maestro/` — UI E2E (Maestro CLI). 에뮬레이터/실기기 dev build + docker aria2 기동 필요, 상세는 `docs/okf/how-to/dev-guide.md` E2E 섹션
 
 ## 구조
 
@@ -21,7 +22,7 @@
 - `features/` — 기능별 로직 (profiles, downloads, new-download, settings)
 - `shared/` — format·base64·i18n(ko/en/zh/ja)·theme(팔레트)·ThemeContext(공급)·ConnChip
 - `plugins/` — Expo config plugin (네이티브 빌드 설정의 Single Source of Truth)
-- `scripts/` — 테스트 보조 스크립트 · `docker/` — 통합 테스트 인프라 · `__tests__/` — 단위·통합 테스트
+- `scripts/` — 테스트 보조 스크립트 · `docker/` — 통합 테스트 인프라 · `__tests__/` — 단위·통합 테스트 · `.maestro/` — UI E2E 플로우
 - `website/` — 랜딩 페이지 (순수 HTML/CSS/JS · GitHub Pages `ariadm.zzizily.com` · 배포 `.github/workflows/website.yml`)
 
 ## iOS 빌드 (무료 Personal Team 서명)
@@ -44,6 +45,7 @@
 - Git 인덱스 잠금 오류가 나면 `git rev-parse --git-path index.lock`으로 경로를 확인한다. Git 작업이 끝났고 잠금 파일만 남아 있을 때 제거한다.
 - secret은 repo에 커밋 금지. `.env.example`은 로컬 통합 테스트 변수 예시다. 앱의 RPC secret은 SecureStore에 저장한다.
 - 통합 테스트 secret(`it-secret`)은 docker-compose 고정 테스트 값으로 유일한 예외
+- 커밋 전 secret 스캔: `gitleaks git --staged --redact` (설정 `.gitleaks.toml`)
 - Jest에서 react-native-mmkv(Nitro) 네이티브 부재 — `jest.setup.js`가 전역 인메모리 mock 제공(삭제 API는 v4 기준 `remove`, `delete` 아님). store를 import하는 테스트는 이 mock 위에서 동작
 
 ## 문서
