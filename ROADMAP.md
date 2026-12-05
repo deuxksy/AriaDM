@@ -3,9 +3,19 @@
 > **무료/Pro 경계 원칙**: 무료 = [Aria2-Explorer](https://github.com/alexhua/Aria2-Explorer)(AriaNg 내장) 수준의 기능, Pro = 그 이상의 모바일 고유 가치
 > 결정: 2026-08-22 · 갱신: 2026-11-21 — Cloud 구독 제거, 클라우드 기능 Pro 편입 (단일 Pro 통합)
 
+- [완료](#완료)
+- [P1 — 무료: 기준선 도달 (Aria2-Explorer/AriaNg 수준)](#p1--무료-기준선-도달-aria2-explorerariang-수준)
+- [P1 — Pro: 수익 시작](#p1--pro-수익-시작)
+- [P2 — Pro](#p2--pro)
+- [후원](#후원)
+- [다국어 확장 (무료·상시)](#다국어-확장-무료상시)
+
 ## 완료
 
 - **v0.1.0** (2026-08-22) — P0: 프로필·다운로드 목록·제어·추가·완료 알림·다국어 4종 — [릴리스](https://github.com/deuxksy/AriaDM/releases/tag/v0.1.0)
+- **v0.2.0** (2026-11-16) — 다크/라이트 테마·Downloads 전체(All) 탭·랜딩 페이지(GitHub Pages)·Android http RPC cleartext 허용 — [릴리스](https://github.com/deuxksy/AriaDM/releases/tag/v0.2.0)
+- **v0.3.0** (2026-11-25) — 앱·웹사이트 아이콘 신규 디자인·웹사이트 Cloud 구독 제거(Pro 편입)·언어 전환 화면 갱신 — [릴리스](https://github.com/deuxksy/AriaDM/releases/tag/v0.3.0)
+- **v0.3.1** (2026-11-29) — 연결 배지 언어 전환 테스트 추가 — [릴리스](https://github.com/deuxksy/AriaDM/releases/tag/v0.3.1)
 
 ## P1 — 무료: 기준선 도달 (Aria2-Explorer/AriaNg 수준)
 

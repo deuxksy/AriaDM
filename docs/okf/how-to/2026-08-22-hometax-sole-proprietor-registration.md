@@ -4,6 +4,14 @@
 > **Type**: How-to guide
 > **목적**: AriaDM 스토어 조직 계정 전환 준비를 위한 개인사업자 등록 — 홈택스 온라인 신청 (세무서 방문 없음)
 
+- [전제 조건](#전제-조건)
+- [신청 절차](#신청-절차)
+- [신청 후 처리](#신청-후-처리)
+- [앱 사업자 업종 (AriaDM 기준 예시)](#앱-사업자-업종-ariadm-기준-예시)
+- [다음 단계 (사업자등록 후 — 스토어 조직 전환)](#다음-단계-사업자등록-후--스토어-조직-전환)
+- [주의사항](#주의사항)
+- [출처](#출처)
+
 ## 전제 조건
 
 | 항목 | 내용 |
@@ -44,7 +52,7 @@
 ## 다음 단계 (사업자등록 후 — 스토어 조직 전환)
 
 1. **D-U-N-S 번호 발급** — <https://www.dnb.com> 무료 자가 신청 (한국은 D&B Korea 처리, 영업일 기준 수일~수주)
-2. **Google Play 조직 전환** — Play Console에서 조직 프로필로 전환 또는 신규 조직 계정 + 기존 앱 이전([앱 이전 가이드](https://support.google.com/googleplay/android-developer/answer/9233537))
+2. **Google Play 조직 전환** — Play Console에서 조직 프로필로 전환 또는 신규 조직 계정 + 기존 앱 이전([앱 이전 가이드](https://support.google.com/googleplay/android-developer/answer/6230247))
 3. **Apple Developer 가입** — 개인사업자는 Individual로 가입한다. Organization으로 가입하려면 Apple과 계약할 수 있는 법적 실체 등 조직 가입 요건을 충족해야 한다. [Apple 가입 요건](https://developer.apple.com/programs/enroll/)
 4. **통신판매업 신고** — 판매 방식과 신고 면제 요건을 관할 지방자치단체에 확인한다.
 

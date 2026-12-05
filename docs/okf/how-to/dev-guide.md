@@ -4,6 +4,14 @@
 > **Type**: How-to guide
 > **목적**: AriaDM 개발 환경 구성부터 단위·통합 테스트, 실기기 배포, E2E까지의 실무 절차
 
+- [전제 조건](#전제-조건)
+- [초기 설정](#초기-설정)
+- [일상 개발 루프](#일상-개발-루프)
+- [통합 테스트](#통합-테스트)
+- [실기기 배포](#실기기-배포)
+- [E2E (Maestro)](#e2e-maestro)
+- [아키텍처 개요](#아키텍처-개요)
+
 ## 전제 조건
 
 | 항목 | 내용 |
@@ -59,7 +67,7 @@ pnpm it:heritage
 
 ## 실기기 배포
 
-- **Android (WiFi ADB)**: `dev:deploy-android-wifi` 스킬 — Metro 실행, gradle 빌드, 설치, adb reverse port forwarding 자동 처리
+- **Android (WiFi ADB)**: `adb connect <IP>:<PORT>` 연결 후 `pnpm exec expo run:android -d <기기명>`으로 빌드·설치. "Unable to load script"이 나면 `adb -s <기기명> reverse tcp:8081 tcp:8081`
 - **iOS**: `pnpm exec expo run:ios -d` (기기 선택)
 - 운영 서버 프로필(heritage): `ssh heritage`에서 secret 조회 후 앱 내 수동 등록 — 값은 repo에 저장 금지
 
@@ -91,7 +99,7 @@ maestro test .maestro/pause-resume.yaml   # 상세 모달 일시정지/재개
 app/        — expo-router 라우팅 (tabs: 목록·추가·설정 / modal: 상세·프로필)
 core/       — rpc(aria2 JSON-RPC, WS+HTTP fallback)·notifications·iap
 features/   — 기능별 로직 (profiles, downloads, new-download, settings)
-shared/     — format·base64·i18n(ko/en/zh/ja)·theme
+shared/     — format·base64·i18n(ko/en/zh/ja)·theme·ThemeContext·ConnChip
 ```
 
 - WebSocket 우선·장애 시 HTTP 폴링 fallback (degraded)
