@@ -48,6 +48,9 @@ local.properties
 *.mobileprovision
 *.orig.*
 
+# --- 사업자 정보 문서 (실수 커밋 방지) ---
+ZetLabs.txt
+
 # --- Metro ---
 .metro-health-check*
 
