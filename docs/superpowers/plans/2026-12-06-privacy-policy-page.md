@@ -55,7 +55,7 @@ const read = (rel) => fs.readFileSync(path.join(WEBSITE, rel), 'utf8');
 const missingLocalRefs = (html, from) =>
   [...html.matchAll(/(?:href|src)="([^"]+)"/g)]
     .map((m) => m[1])
-    .filter((url) => !/^(https?:|mailto:|#)/.test(url)))
+    .filter((url) => !/^(https?:|mailto:|#)/.test(url))
     .filter((url) => {
       const clean = url.split(/[?#]/)[0];
       const target = clean.startsWith('/')
