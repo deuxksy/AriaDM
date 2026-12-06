@@ -18,6 +18,14 @@ const missingLocalRefs = (html, from) =>
       return !fs.existsSync(file);
     });
 
+// <main> 영역을 돌려준다 — 영역이 없을 때 빈 문자열로 검증이 조용히 통과하는 일을 막는다
+const mainOf = (html) => {
+  const start = html.indexOf('<main');
+  const end = html.indexOf('</main>');
+  if (start === -1 || end === -1) throw new Error('<main> 영역을 찾을 수 없습니다');
+  return html.slice(start, end);
+};
+
 describe('website/privacy 페이지', () => {
   const html = read('privacy/index.html');
 
@@ -30,11 +38,15 @@ describe('website/privacy 페이지', () => {
   });
 
   test('본문 문단·항목·제목은 비어 있지 않은 data-ko를 갖고 하위 태그가 없다', () => {
-    const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+    const main = mainOf(html);
     const tags = [...main.matchAll(/<(p|li|h1|h2)\b([^>]*)>/g)];
     const textOnly = [...main.matchAll(/<(p|li|h1|h2)\b([^>]*)>([^<]+)<\/\1>/g)];
     expect(tags).toHaveLength(textOnly.length);
     tags.forEach(([, , attrs]) => expect(attrs).toMatch(/\bdata-ko="[^"]+"/));
+  });
+
+  test('본문 영역이 없으면 검증이 조용히 통과하지 않는다', () => {
+    expect(() => mainOf('<body><p data-ko="x">text</p></body>')).toThrow('<main');
   });
 
   test('운영자와 문의 이메일이 있다', () => {
