@@ -1,13 +1,13 @@
 # Android 출시 가이드 (fastlane)
 
-> **Date**: 2026-12-06
+> **Date**: 2026-12-07
 > **Type**: How-to guide
-> **목적**: upload key로 서명한 AAB를 fastlane으로 빌드해 Google Play internal 트랙에 올리기까지 — 사전 준비, 첫 수동 업로드, 이후 release 절차, 기기 운용
+> **목적**: upload key로 서명한 AAB를 fastlane으로 빌드해 Google Play internal 트랙에 올리기까지 — 사전 준비, 첫 업로드, 이후 release 절차, 기기 운용
 
 ## 목차
 
 - [전제 조건](#전제-조건)
-- [첫 업로드 (Play Console 수동)](#첫-업로드-play-console-수동)
+- [첫 업로드](#첫-업로드)
 - [이후 release 절차](#이후-release-절차)
 - [기기 운용](#기기-운용)
 - [문제 해결](#문제-해결)
@@ -75,19 +75,20 @@ chmod 600 ~/.config/ariadm/credentials.json ~/.config/ariadm/google-play-service
 
 1. Google Cloud 프로젝트에서 Google Play Developer API를 활성화한다
 2. service account를 만들고 JSON key를 발급받아 `~/.config/ariadm/google-play-service-account.json`으로 저장한다
-3. Play Console에서 service account 이메일을 초대하고 앱 release 권한을 부여한다 — 경로는 [Google Play Developer API 시작하기](https://developers.google.com/android-publisher/getting_started) 기준
+   - 키 생성이 `iam.disableServiceAccountKeyCreation`으로 막히면 조직 정책 페이지(`https://console.cloud.google.com/iam-admin/orgpolicies`)에서 프로젝트 단위로 상위 정책을 재정의해 잠깐 해제하고, 키를 만든 뒤 다시 적용한다. 2024-05-03 이후 생성 조직은 이 제약이 기본 적용된다
+3. Play Console의 개발자 계정 화면에서 service account 이메일을 초대하고 앱 권한(테스트 트랙에 앱 출시)을 부여한다 — 사용자 및 권한 페이지(`https://play.google.com/console/users-and-permissions`)의 새 사용자 초대. 초대 전이나 반영 전에는 `The caller does not have permission`으로 거절된다(2026-12-07 실측: 초대 뒤 수분 안에 반영). API 설정 절차는 [Google Play Developer API 시작하기](https://developers.google.com/android-publisher/getting_started) 기준
 
-## 첫 업로드 (Play Console 수동)
+## 첫 업로드
 
-`supply`는 빌드 1개가 이미 올라간 앱에서만 동작한다. 그래서 첫 release만 수동이다.
+첫 release도 lane으로 올린다. service account에 앱 권한이 있으면 빌드 0개인 앱에도 `release:upload`가 동작한다(2026-12-07 실측 — Play Console 수동 업로드는 필요 없다).
 
 1. **앱 생성** — Play Console에서 앱 이름·기본 언어·앱 유형(무료/유료)을 지정한다. 신규 앱은 Play App Signing이 기본이다 — Google이 app signing key를 관리하고 로컬에는 upload key만 둔다
 2. **AAB 빌드** — tag를 만든 뒤(`git:tag-release` — `v<version>` annotated tag와 GitHub Release를 만드는 작업, 수동이면 `git tag -a v<version>`) `mise run release:build tag:<tag>`. 산출물은 `build/releases/<tag>/app-release.aab`
-3. **AAB 수동 업로드** — Play Console에 `app-release.aab`를 직접 올린다. 첫 AAB의 서명자(upload key)가 이 앱의 upload key로 등록된다 — 다른 키로 서명한 AAB를 먼저 올리지 않는다
+3. **업로드** — `mise run release:upload tag:<tag>`. 첫 AAB의 서명자(upload key)가 이 앱의 upload key로 등록된다 — 다른 키로 서명한 AAB를 먼저 올리지 않는다. lane은 테스터와 스토어 메타데이터를 올리지 않는다 — 테스터는 Play Console의 내부 테스트 > 테스터 탭에서 이메일 목록으로 추가한다
 4. **스토어 등록 양식** — 항목·화면은 Play Console 안내 기준. 미리 준비할 것: 개인정보처리방침 URL(공개 접근 가능), 그래픽 자산(app icon 512×512, feature graphic 1024×500), 데이터 안전(Data safety) 설문, 앱 설명·스크린샷, 콘텐츠 등급·타겟층 설문, 광고 선언, 연락처
-5. **업로드 경로 확인** — 첫 release에서는 건너뛴다. 수동으로 올린 빌드와 같은 tag의 AAB는 versionCode가 같아 lane으로 다시 올릴 수 없다(`validate_only:true`도 AAB를 Play의 draft edit에 올린다) — 첫 빌드는 Play Console에서 승격한다
-   - 확인은 다음 release에서 한다: `mise run release:publish validate_only:true`로 흐름을 본 뒤 `mise run release:publish`를 실행한다
-   - 실제 Google Play 업로드 경로는 이 문서 작성 시점(2026-12-06)에 실측하지 못했다(Unverified) — 그 첫 실행에서 확인한다
+5. **업로드 경로 확인** — 올린 tag와 같은 AAB는 versionCode가 같아 lane으로 다시 올릴 수 없다(`validate_only:true`도 AAB를 Play의 draft edit에 올린다). 확인은 다음 release에서 한다
+   - `mise run release:publish validate_only:true`로 흐름을 본 뒤 `mise run release:publish`를 실행한다
+   - 아직 미실측(2026-12-07 기준): dry-run의 Play 반영 여부, 같은 tag 재업로드 거절 동작, lane 산출 APK의 실기기 부팅
 
 ## 이후 release 절차
 
@@ -140,6 +141,7 @@ lane은 원인을 `[접두] 메시지` 형태로 출력하고 즉시 멈춘다. 
 | `[자격 정보 부족] googlePlay.jsonKey 파일이 없다: <경로>` | service account JSON 경로가 틀리다 | 절대 경로 또는 `~` 경로인지, 파일이 있는지 확인 |
 | `[산출물 없음] <디렉터리> — <파일>` | `release:upload`인데 해당 tag 빌드 산출물이 없다 | `mise run release:build tag:<tag>` 먼저 |
 | `[ref 불가] ref는 release:build 전용이다: <ref>` | `upload`·`publish`에 `ref:`를 넘겼다 | `tag:`를 쓴다 |
+| `Google Api Error: Invalid request - The caller does not have permission` | service account가 Play Console에 초대되지 않았거나 앱 권한이 없다 | [service account 준비](#service-account-준비)대로 초대하고 몇 분 뒤 다시 실행한다 |
 
 ### Could not establish a connection to Google Play Store
 
