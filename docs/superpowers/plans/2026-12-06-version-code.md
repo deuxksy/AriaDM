@@ -173,6 +173,11 @@ run = "pnpm exec expo prebuild --platform android --no-clean"
 description = "Android release APK 빌드 — prebuild 포함, versionCode는 빌드 시각 기반 자동 부여"
 depends = ["android:prebuild"]
 run = "android/gradlew -p android assembleRelease"
+
+[tasks."android:bundle"]
+description = "Android App Bundle(AAB) 빌드 — Play 업로드용, prebuild 포함"
+depends = ["android:prebuild"]
+run = "android/gradlew -p android bundleRelease"
 ```
 
 - [ ] **Step 2: `.ai/RULES.md` Android 빌드 섹션 수정**

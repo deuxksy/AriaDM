@@ -22,14 +22,14 @@ Android `versionCode`를 빌드 시각(KST) 기준 `YYMMDDhh`×10 + 분÷10(0–
 - **주입 방식**: `defaultConfig`의 `versionCode <정수>` 행을 `versionCode buildTimeVersionCode`로 바꾸고, 계산 헬퍼를 `android {` 블록 앞에 넣는다
 - **실패 방식**: 바꿀 행이나 `android {` 블록을 못 찾으면 조용히 건너뛰지 않고 prebuild에서 오류로 멈춘다 (Expo 템플릿 변경 감지)
 - **멱등성**: prebuild마다 Expo가 파일의 첫 `versionCode.*` 행을 `app.json` 값(1)으로 되돌린 뒤 plugin이 실행된다. plugin은 "헬퍼가 없으면 넣고, 행은 항상 계산식으로 맞춘다"로 동작해 prebuild를 반복해도 결과가 같다 (단위 테스트·실제 mod chain 검증, 격리 사본에서 `--no-clean` prebuild 2회 확인). 주입 블록에는 소문자 `versionCode`·`versionName "`를 쓰지 않아 Expo의 되돌리기 정규식과 겹치지 않는다
-- **mise task**: 반영과 빌드 명령을 `mise.toml`에 등록한다 — `android:prebuild`(`expo prebuild --no-clean`), `android:release`(prebuild 의존 + `assembleRelease`). SDK 57은 `expo prebuild`가 기본으로 `android/`를 지우고 재생성하므로(`--no-clean`을 줘야 기존 폴더에 반영), 반영용 task는 `--no-clean`을 쓴다 — 재생성하면 `local.properties`·빌드 캐시가 사라지고 symlink로 연결한 `android/`가 실제 디렉터리로 바뀐다. `mise run` 안에서는 `JAVA_HOME`이 mise JDK로 주입돼 기존 `$(mise where java)` 우회가 필요 없다
+- **mise task**: 반영과 빌드 명령을 `mise.toml`에 등록한다 — `android:prebuild`(`expo prebuild --no-clean`), `android:release`(prebuild 의존 + `assembleRelease`, APK), `android:bundle`(prebuild 의존 + `bundleRelease`, Play 업로드용 AAB). SDK 57은 `expo prebuild`가 기본으로 `android/`를 지우고 재생성하므로(`--no-clean`을 줘야 기존 폴더에 반영), 반영용 task는 `--no-clean`을 쓴다 — 재생성하면 `local.properties`·빌드 캐시가 사라지고 symlink로 연결한 `android/`가 실제 디렉터리로 바뀐다. `mise run` 안에서는 `JAVA_HOME`이 mise JDK로 주입돼 기존 `$(mise where java)` 우회가 필요 없다
 
 ## 변경 범위
 
 1. `plugins/withVersionCode.js` (신규) — `withAppBuildGradle` 주입
 2. `app.json` — `plugins`에 `./plugins/withVersionCode` 등록
 3. `__tests__/versionCodePlugin.test.js` (신규) — 주입 결과·멱등성·Expo 되돌림 후 복원·anchor 부재 시 오류
-4. `mise.toml` — `[tasks."android:prebuild"]`, `[tasks."android:release"]`
+4. `mise.toml` — `[tasks."android:prebuild"]`, `[tasks."android:release"]`, `[tasks."android:bundle"]`
 5. `.ai/RULES.md` — Android 빌드 섹션: release 명령을 `mise run android:release`로, versionCode 자동 부여 한 줄
 6. `docs/superpowers/` — 본 spec과 plan
 
