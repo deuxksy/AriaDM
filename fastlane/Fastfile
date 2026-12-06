@@ -177,9 +177,10 @@ platform :android do
     assert_upload_signed!(apk: apk, apksigner: find_apksigner)
     # 이 action은 실패해도 lane을 멈추지 않는다(오류 로그만) — 잘못된 키면 supply가 인증 단계에서 멈춘다
     validate_play_store_json_key(json_key: json_key)
+    # 초안 상태 앱은 프로덕션 트랙에 completed 출시를 만들 수 없다 — release_status:draft로 올린 뒤 Play Console에서 제출한다
     supply(
       aab: aab, package_name: "com.zzizily.ariadm", json_key: json_key,
-      track: options[:track] || "internal", release_status: "completed",
+      track: options[:track] || "internal", release_status: options[:release_status] || "completed",
       skip_upload_metadata: true, skip_upload_changelogs: true,
       skip_upload_images: true, skip_upload_screenshots: true,
       validate_only: options[:validate_only] || false,
