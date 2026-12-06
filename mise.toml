@@ -16,7 +16,7 @@ depends = ["android:prebuild"]
 run = "android/gradlew -p android assembleRelease"
 
 [tasks."android:bundle"]
-description = "Android App Bundle(AAB) 빌드 — Play 업로드용, prebuild 포함"
+description = "Android App Bundle(AAB) 로컬 빌드 — debug 서명(Play 업로드는 release:*), prebuild 포함"
 depends = ["android:prebuild"]
 run = "android/gradlew -p android bundleRelease"
 

@@ -36,7 +36,7 @@
 
 - release: `mise run android:release` (prebuild → `assembleRelease`, mise가 `JAVA_HOME` 주입) — 산출물 `android/app/build/outputs/apk/release/app-release.apk`. mise 없이는 `JAVA_HOME=$(mise where java) android/gradlew -p android assembleRelease` (macOS `java_home`은 mise JDK 미인식 — temurin-17로 폴백)
 - versionCode는 빌드 시각(KST) 기준 `YYMMDDhh`×10 + 분/10으로 자동 부여(`plugins/withVersionCode.js`) — 수동 bump 금지. plugin 반영·versionName 동기화는 `mise run android:prebuild` 필요
-- Play 업로드용 AAB: `mise run android:bundle` (prebuild → `bundleRelease`) — 산출물 `android/app/build/outputs/bundle/release/app-release.aab`
+- AAB 로컬 빌드: `mise run android:bundle` (prebuild → `bundleRelease`) — 산출물 `android/app/build/outputs/bundle/release/app-release.aab`. upload key를 주입하지 않아 debug 서명이므로 Play에 올리지 않는다 — 스토어용은 아래 `release:*`
 - `pnpm android`(`expo run:android`)는 `android/`가 있으면 prebuild를 건너뛴다 — `app.json`·plugin을 바꾼 뒤 `mise run android:prebuild` 1회 필수(없으면 옛 설정으로 빌드)
 - `org.gradle.configuration-cache`는 켜지 않는다 — versionCode가 configuration 시점에 고정돼 cache를 재사용하면 옛 번호가 APK에 남는다
 - SDK 57은 `expo prebuild`가 기본으로 `android/`를 지우고 재생성한다 — `local.properties`·빌드 캐시가 사라지고 `android/` symlink도 실제 디렉터리로 바뀐다. 기존 폴더에 변경만 적용하려면 `--no-clean`(`mise run android:prebuild`). 재생성했으면 빌드 전 `android/local.properties`의 `sdk.dir=/opt/homebrew/share/android-commandlinetools`(brew) 재확인
@@ -47,10 +47,10 @@
 
 - `mise run release:build [tag:<tag> | ref:<commit>]` — tag 시점 소스를 upload key로 서명해 AAB·APK 빌드. 산출물 `build/releases/<tag>/`(`app-release.aab`·`app-release.apk`·`output-metadata.json`)
 - `mise run release:upload tag:<tag> [validate_only:true]` — 산출 AAB를 Play internal 트랙에 업로드. `mise run release:publish [tag:<tag>]` — build 뒤 upload. `tag:` 생략 시 `v<package.json version>`
-- `android:release`는 로컬 APK(debug 서명), `release:*`은 스토어 배포(upload 서명) — 역할이 다르다
+- `android:release`·`android:bundle`은 로컬 산출물(debug 서명), `release:*`은 스토어 배포(upload 서명) — 역할이 다르다
 - `ANDROID_HOME`을 먼저 export한다(brew: `/opt/homebrew/share/android-commandlinetools`). `JAVA_HOME`은 mise가 주입한다
 - 서명은 `plugins/withAndroidReleaseSigning.js`가 주입한다 — `ARIADM_UPLOAD_*` 속성이 없으면 debug 서명으로 돌아간다. 자격 정보는 repo 밖 `~/.config/ariadm/credentials.json`에만 둔다
-- 절차(키 생성·첫 수동 업로드·release 흐름·문제 해결)는 [Android 출시 가이드](../docs/okf/how-to/android-release.md) 참고 — 여기 적지 않는다
+- 절차(키 생성·첫 수동 업로드·release 흐름·문제 해결)는 `docs/okf/how-to/android-release.md`([Android 출시 가이드](../docs/okf/how-to/android-release.md)) 참고 — 여기 적지 않는다
 
 ## 컨벤션
 
