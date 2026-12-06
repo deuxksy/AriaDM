@@ -54,6 +54,7 @@ export const en = {
   action_cancel: 'Cancel',
   profile_scheme: 'Protocol',
   plan_free: 'Free',
+  settings_privacy: 'Privacy Policy',
   detail_gid: 'GID',
   detail_status: 'Status',
   detail_path: 'Path',

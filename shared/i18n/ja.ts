@@ -56,6 +56,7 @@ export const ja: Partial<Dict> = {
   action_cancel: 'キャンセル',
   profile_scheme: 'プロトコル',
   plan_free: '無料',
+  settings_privacy: 'プライバシーポリシー',
   detail_gid: 'ダウンロード ID',
   detail_status: '状態',
   detail_path: 'パス',

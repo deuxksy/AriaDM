@@ -1,4 +1,4 @@
-import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useProfiles } from '../../features/profiles/store';
 import { useSettings } from '../../features/settings/store';
@@ -6,6 +6,9 @@ import { ensurePermission } from '../../core/notifications/notifications';
 import { isPro } from '../../core/iap/entitlement';
 import { availableLangs, useTranslation } from '../../shared/i18n';
 import { useTheme } from '../../shared/ThemeContext';
+
+// Play는 스토어 등록정보와 앱 내 두 곳에 개인정보처리방침 링크를 요구한다
+const PRIVACY_POLICY_URL = 'https://ariadm.zzizily.com/privacy/';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -67,6 +70,9 @@ export default function SettingsScreen() {
       </View>
 
       <Text style={{ color: theme.muted, fontSize: 12 }}>v1 — {isPro() ? 'Pro' : t('plan_free')}</Text>
+      <Pressable onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}>
+        <Text style={{ color: theme.accent, fontSize: 12 }}>{t('settings_privacy')}</Text>
+      </Pressable>
     </ScrollView>
   );
 }

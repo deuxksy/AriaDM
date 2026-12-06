@@ -56,6 +56,7 @@ export const zh: Partial<Dict> = {
   action_cancel: '取消',
   profile_scheme: '协议',
   plan_free: '免费',
+  settings_privacy: '隐私政策',
   detail_gid: '下载 ID',
   detail_status: '状态',
   detail_path: '路径',

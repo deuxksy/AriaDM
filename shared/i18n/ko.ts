@@ -57,6 +57,7 @@ export const ko: Partial<Dict> = {
   action_cancel: '취소',
   profile_scheme: '프로토콜',
   plan_free: '무료',
+  settings_privacy: '개인정보처리방침',
   detail_gid: '다운로드 ID',
   detail_status: '상태',
   detail_path: '경로',
