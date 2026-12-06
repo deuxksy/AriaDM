@@ -39,6 +39,7 @@
       "./plugins/withDevSigning",
       "./plugins/withAndroidReleaseSigning",
       "./plugins/withCleartextHttp",
+      "./plugins/withVersionCode",
       "expo-router",
       "expo-notifications",
       "expo-background-task"
