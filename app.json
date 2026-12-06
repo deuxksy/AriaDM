@@ -38,6 +38,7 @@
       "./plugins/withNoApsEnvironment",
       "./plugins/withDevSigning",
       "./plugins/withCleartextHttp",
+      "./plugins/withVersionCode",
       "expo-router",
       "expo-notifications",
       "expo-background-task"
