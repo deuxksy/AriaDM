@@ -16,6 +16,8 @@
 - **v0.2.0** (2026-11-16) — 다크/라이트 테마·Downloads 전체(All) 탭·랜딩 페이지(GitHub Pages)·Android http RPC cleartext 허용 — [릴리스](https://github.com/deuxksy/AriaDM/releases/tag/v0.2.0)
 - **v0.3.0** (2026-11-25) — 앱·웹사이트 아이콘 신규 디자인·웹사이트 Cloud 구독 제거(Pro 편입)·언어 전환 화면 갱신 — [릴리스](https://github.com/deuxksy/AriaDM/releases/tag/v0.3.0)
 - **v0.3.1** (2026-11-29) — 연결 배지 언어 전환 테스트 추가 — [릴리스](https://github.com/deuxksy/AriaDM/releases/tag/v0.3.1)
+- **v0.3.2** (2026-12-06) — Google Play 등록 준비: upload key 서명 빌드, privacy policy 페이지, 스토어 등록정보 — [릴리스](https://github.com/deuxksy/AriaDM/releases/tag/v0.3.2)
+- **v0.3.3** (2026-12-07) — 첫 Play 제출 빌드: 설정에 개인정보처리방침 링크, 앱 아이콘 반짝임 제거 — [릴리스](https://github.com/deuxksy/AriaDM/releases/tag/v0.3.3)
 
 ## P1 — 무료: 기준선 도달 (Aria2-Explorer/AriaNg 수준)
 

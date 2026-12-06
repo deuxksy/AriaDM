@@ -46,7 +46,7 @@
 ## Android 출시 (fastlane)
 
 - `mise run release:build [tag:<tag> | ref:<commit>]` — tag 시점 소스를 upload key로 서명해 AAB·APK 빌드. 산출물 `build/releases/<tag>/`(`app-release.aab`·`app-release.apk`·`output-metadata.json`)
-- `mise run release:upload tag:<tag> [track:<track>] [validate_only:true]` — 산출 AAB를 Play 트랙(기본 internal)에 업로드. `mise run release:metadata [validate_only:true]` — 스토어 등록정보(텍스트·이미지)를 Play에 업로드, 빌드 없음. `mise run release:publish [tag:<tag>]` — build 뒤 upload. `tag:` 생략 시 `v<package.json version>`
+- `mise run release:upload tag:<tag> [track:<track>] [release_status:draft] [validate_only:true]` — 산출 AAB를 Play 트랙(기본 internal)에 업로드. 초안 상태 앱의 프로덕션 트랙은 `release_status:draft`여야 한다. `mise run release:metadata [validate_only:true]` — 스토어 등록정보(텍스트·이미지)를 Play에 업로드, 빌드 없음. `mise run release:publish [tag:<tag>]` — build 뒤 upload. `tag:` 생략 시 `v<package.json version>`
 - `android:release`·`android:bundle`은 로컬 산출물(debug 서명), `release:*`은 스토어 배포(upload 서명) — 역할이 다르다
 - `ANDROID_HOME`을 먼저 export한다(brew: `/opt/homebrew/share/android-commandlinetools`). `JAVA_HOME`은 mise가 주입한다
 - 서명은 `plugins/withAndroidReleaseSigning.js`가 주입한다 — `ARIADM_UPLOAD_*` 속성이 없으면 debug 서명으로 돌아간다. 자격 정보는 repo 밖 `~/.config/ariadm/credentials.json`에만 둔다

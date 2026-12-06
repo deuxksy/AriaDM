@@ -96,7 +96,7 @@ chmod 600 ~/.config/ariadm/credentials.json ~/.config/ariadm/google-play-service
 1. **버전 bump** — `package.json`의 `version`을 올린 commit (현행 절차)
 2. **tag·GitHub Release** — `git:tag-release`로 `v<version>` annotated tag와 Release notes를 만든다 (수동이면 `git tag -a v<version>`)
 3. **빌드·업로드** — `mise run release:publish`
-4. **production 출시** — `mise run release:upload tag:<tag> track:production`으로 프로덕션 트랙에 올리거나, Play Console에서 internal 트랙 빌드를 승격한다. 첫 프로덕션 출시는 Play Console에서 검토 제출이 필요할 수 있다(미실측)
+4. **production 출시** — 앱이 초안 상태(첫 심사 통과 전)면 `mise run release:upload tag:<tag> track:production release_status:draft`로 프로덕션 트랙에 draft 출시를 만든 뒤 Play Console에서 검토를 제출한다. 2026-12-07 실측: 초안 상태에서 `completed`는 `Only releases with status draft may be created on draft app`으로 거절되고, `draft`는 올라간다. 심사를 통과한 뒤에는 `release_status:` 없이 올리는지 아직 실측하지 못했다. Play Console에서 internal 트랙 빌드를 승격해도 된다
 
 3단계 메모:
 
@@ -165,6 +165,7 @@ lane은 원인을 `[접두] 메시지` 형태로 출력하고 즉시 멈춘다. 
 | `[ref 불가] ref는 release:build 전용이다: <ref>` | `upload`·`publish`에 `ref:`를 넘겼다 | `tag:`를 쓴다 |
 | `Google Api Error: Invalid request - The caller does not have permission` | service account가 Play Console에 초대되지 않았거나 앱 권한이 없다 | [service account 준비](#service-account-준비)대로 초대하고 몇 분 뒤 다시 실행한다 |
 | `Could not find release for version code '' to update changelog` | supply 2.242가 빌드 없이 메타데이터만 올릴 때 release를 찾을 `version_code`를 요구한다 | `supply`를 직접 부르지 않고 `mise run release:metadata`를 쓴다 — lane이 트랙의 최신 빌드 번호를 넘긴다 |
+| `Only releases with status draft may be created on draft app` | 초안 상태 앱(첫 심사 통과 전)의 프로덕션 트랙에 `completed` 출시를 만들려 했다 | `release_status:draft`를 붙여 올리고 Play Console에서 검토를 제출한다 |
 
 ### Could not establish a connection to Google Play Store
 
