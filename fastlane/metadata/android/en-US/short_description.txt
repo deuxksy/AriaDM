@@ -1,0 +1,1 @@
+Control the aria2 on your NAS or server: add, pause, resume, live speeds.

@@ -1,0 +1,28 @@
+AriaDM is an open-source remote control for aria2, the download utility that runs on your own NAS or server. Add downloads, pause or resume them, watch live speeds, and get a notification when a download finishes — from your phone.
+
+THIS IS NOT A STANDALONE DOWNLOADER
+AriaDM controls an aria2 daemon that you run and configure yourself. If you do not run aria2 anywhere, this app has nothing to control.
+
+FREE FEATURES
+• Download list with live upload and download speeds
+• Add by URL, magnet link, or torrent file
+• Pause, resume, and remove downloads
+• Save directory, file name, and split connection options
+• Multiple server profiles with a built-in connection test
+• Completion notifications, checked in the background
+• Dark and light theme
+• 한국어 · English · 简体中文 · 日本語
+
+HOW TO CONNECT
+1. Install aria2 on your server and enable JSON-RPC with a secret (enable-rpc=true, rpc-secret).
+2. In AriaDM, add a server profile with the host, port, and RPC secret.
+3. Tap Test connection, then save.
+
+We recommend HTTPS. Plain HTTP is supported for local networks, but the RPC secret and download links then travel without encryption.
+
+PRIVACY
+No account, no analytics, no ads. AriaDM connects only to the server you add, and your data stays on your device.
+Privacy policy: https://ariadm.zzizily.com/privacy/
+
+OPEN SOURCE
+MIT licensed. Source code: https://github.com/deuxksy/AriaDM
