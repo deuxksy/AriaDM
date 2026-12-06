@@ -38,6 +38,7 @@
 - versionCode는 빌드 시각(KST) 기준 `YYMMDDhh`×10 + 분/10으로 자동 부여(`plugins/withVersionCode.js`) — 수동 bump 금지. plugin 반영·versionName 동기화는 `mise run android:prebuild` 필요
 - AAB 로컬 빌드: `mise run android:bundle` (prebuild → `bundleRelease`) — 산출물 `android/app/build/outputs/bundle/release/app-release.aab`. upload key를 주입하지 않아 debug 서명이므로 Play에 올리지 않는다 — 스토어용은 아래 `release:*`
 - `pnpm android`(`expo run:android`)는 `android/`가 있으면 prebuild를 건너뛴다 — `app.json`·plugin을 바꾼 뒤 `mise run android:prebuild` 1회 필수(없으면 옛 설정으로 빌드)
+- dev 빌드(`pnpm android`, debug)는 package `com.zzizily.ariadm.dev`·이름 `[DEV]AriaDM`으로 설치된다(`plugins/withDevAppIdentity.js`) — prod(`com.zzizily.ariadm`, release·Play)와 한 기기에 함께 설치 가능. `.maestro/`의 appId도 `.dev`
 - `org.gradle.configuration-cache`는 켜지 않는다 — versionCode가 configuration 시점에 고정돼 cache를 재사용하면 옛 번호가 APK에 남는다
 - SDK 57은 `expo prebuild`가 기본으로 `android/`를 지우고 재생성한다 — `local.properties`·빌드 캐시가 사라지고 `android/` symlink도 실제 디렉터리로 바뀐다. 기존 폴더에 변경만 적용하려면 `--no-clean`(`mise run android:prebuild`). 재생성했으면 빌드 전 `android/local.properties`의 `sdk.dir=/opt/homebrew/share/android-commandlinetools`(brew) 재확인
 - NDK 빌드 실패 `CXX1101) NDK ... did not have a source.properties file` — ndk 디렉토리가 비어 있는 것. `sdkmanager --install "ndk;27.1.12297006"`로 재설치

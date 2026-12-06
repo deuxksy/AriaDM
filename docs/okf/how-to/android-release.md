@@ -131,18 +131,20 @@ fastlane/metadata/android/
 
 ## 기기 운용
 
-셋 다 같은 package(`com.zzizily.ariadm`)지만 서명이 다르다. 서명이 다른 설치본은 교체 설치가 안 된다 (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`).
+dev 앱과 prod 앱은 package가 달라 한 기기에 함께 설치된다. 같은 package에서는 서명이 같아야 교체 설치된다 (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`).
 
-| 설치본 | 서명 |
-| :--- | :--- |
-| dev 빌드 (`pnpm android`, `mise run android:release`) | debug key |
-| `release:build` 산출 APK (`app-release.apk`) | upload key |
-| Play 설치본 | app signing key (Play App Signing, Google 관리) |
+| 설치본 | package | 서명 |
+| :--- | :--- | :--- |
+| dev 빌드 — `pnpm android` (debug) | `com.zzizily.ariadm.dev`, 이름 `[DEV]AriaDM`, versionName에 `-dev` | debug key |
+| 로컬 release — `mise run android:release`·`android:bundle` | `com.zzizily.ariadm` | debug key |
+| `release:build` 산출 APK (`app-release.apk`) | `com.zzizily.ariadm` | upload key |
+| Play 설치본 | `com.zzizily.ariadm` | app signing key (Play App Signing, Google 관리) |
 
-- 교체 설치는 서명이 같은 조합만 된다 — 같은 머신의 dev 빌드끼리, lane APK끼리, Play 업데이트. 나머지 조합은 모두 uninstall이 먼저다
-- 기기 역할을 나눈다 — dev용 기기(dev 빌드)와 Play 테스트용 기기(Play 설치본). 어느 기기가 어느 역할인지는 본인이 정한다
-- 첫 전환: 기존 설치본(debug key)에서 lane APK나 Play 설치본으로 옮길 때 `adb uninstall com.zzizily.ariadm` 1회. 앱 데이터(등록한 프로필·설정)가 사라지므로 접속 정보를 미리 옮겨 둔다
+- dev 앱의 접미사는 `plugins/withDevAppIdentity.js`가 debug buildType에 넣는다. plugin이나 `app.json`을 바꾼 뒤 `mise run android:prebuild` 1회가 필요하다 — `pnpm android`는 `android/`가 있으면 prebuild를 건너뛴다
+- 같은 package에서 서명이 다른 조합(로컬 release ↔ lane APK ↔ Play 설치본)은 uninstall이 먼저다. lane APK끼리와 Play 업데이트는 교체 설치된다
+- 접미사 적용 전에 설치된 dev 앱은 package가 `com.zzizily.ariadm`이다. Play 앱을 설치하려면 `adb uninstall com.zzizily.ariadm` 1회가 필요하다 — 프로필·설정이 사라지므로 접속 정보를 미리 옮겨 두고, 새 dev 앱(`[DEV]AriaDM`)에 다시 입력한다
 - lane APK 설치: `adb install build/releases/<tag>/app-release.apk`
+- 설치된 빌드 확인: `adb shell dumpsys package com.zzizily.ariadm.dev | grep versionName`
 
 ## 문제 해결
 
