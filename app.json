@@ -2,7 +2,7 @@
   "expo": {
     "name": "AriaDM",
     "slug": "ariadm",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "scheme": "ariadm",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
