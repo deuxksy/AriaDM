@@ -21,7 +21,7 @@
 - 실행은 격리 worktree에서 한다(superpowers:using-git-worktrees). worktree마다 `mise trust mise.toml`을 1회 실행한다. 이 작업 트리에서 `expo prebuild`·`gradlew`를 직접 실행하지 않는다 — 다른 세션이 같은 트리를 쓰고 prebuild가 `android/`를 클리어할 수 있다
 - `ANDROID_HOME=/opt/homebrew/share/android-commandlinetools`는 셸에 export한다(이 Mac 기준). `JAVA_HOME`은 mise가 주입한다. 둘 다 `Fastfile`에 하드코딩하지 않는다
 - export 디렉터리의 node·pnpm 명령은 `mise exec --` 접두로 실행한다
-- 비밀번호·경로는 명령 문자열에 조립하지 않고 `sh`의 `env:` Hash와 `Shellwords.shellescape`로만 넘긴다
+- 비밀번호·경로는 명령 문자열에 조립하지 않고 `Fastlane::Helper.with_env_values` 블록과 `Shellwords.shellescape`로만 넘긴다. lane의 작업 디렉터리는 `fastlane/`이라 경로는 `Fastfile` 위치(repo root) 기준으로 잡는다
 - 커밋·push는 사용자 확인 뒤에만(`git:commit` skill 절차)
 - 전제: base branch에 `plugins/withVersionCode.js`가 이미 있다. 없으면 Task 2를 시작하지 않는다
 
@@ -144,7 +144,7 @@ Expected: FAIL — `Cannot find module '../plugins/withAndroidReleaseSigning'`
         }
 ```
 
-- `buildTypes`의 `        release {` 뒤에 오는 첫 `            signingConfig signingConfigs.debug` 줄을 아래 6줄로 바꾼다. debug buildType의 줄은 건드리지 않는다. release block에 이미 `signingConfig signingConfigs.release`가 있으면 건드리지 않는다
+- `buildTypes`의 `        release {` 뒤에 오는 첫 `            signingConfig signingConfigs.debug` 줄을 아래 5줄로 바꾼다. debug buildType의 줄은 건드리지 않는다. release block에 이미 `signingConfig signingConfigs.release`가 있으면 건드리지 않는다
 
 ```groovy
             if (project.hasProperty('ARIADM_UPLOAD_STORE_FILE')) {
@@ -198,7 +198,7 @@ git commit -m "feat: Android release 서명 주입 config plugin 추가"
   - `assert_upload_signed!(apk:, apksigner:) -> nil` — `apksigner verify --print-certs` 출력에 `CN=Android Debug`가 있으면 `[서명 오류]`로 `UI.user_error!`
   - `assert_version_code!(metadata_json:) -> Integer` — `elements[0].versionCode`가 `/\A\d{9}\z/`가 아니면 `[versionCode 오류]`로 `UI.user_error!`
   - `artifacts_dir(name) -> String` — `<repo>/build/releases/<name>`
-- 산출물: `artifacts_dir(<ref 이름>)`에 `app-release.aab`, `app-release.apk`, `output-metadata.json`(bundle 쪽). ref 이름은 `tag:`면 tag명, `ref:`면 `git rev-parse --short` 결과
+- 산출물: `artifacts_dir(<ref 이름>)`에 `app-release.aab`, `app-release.apk`, `output-metadata.json`(APK 쪽 — AGP가 AAB 폴더에는 .aab만 남긴다). ref 이름은 `tag:`면 tag명, `ref:`면 `git rev-parse --short` 결과
 
 - [ ] **Step 1: fastlane 설치** — 사용자 승인 뒤 실행
 
@@ -219,9 +219,9 @@ package_name("com.zzizily.ariadm")
 
 1. `resolve_ref` → `verify_ref!` → `require_env!("ANDROID_HOME")`, `require_env!("JAVA_HOME")` → `signing_env(android: load_credentials["android"])` — 이 순서를 지킨다(Step 6 검증이 순서에 의존한다). `fetch`를 쓰지 않는다 — `android` 항목이 없을 때 KeyError로 죽지 않고 `[자격 정보 부족]`으로 멈춰야 한다
 2. `Dir.mktmpdir("ariadm-release-")`, `ensure FileUtils.remove_entry(tmp)`
-3. `sh("git archive <ref> | tar -x -C <tmp>")` — ref·경로는 `Shellwords.shellescape`
-4. `Dir.chdir(tmp)` 안에서 `sh(..., env: signing_env)`로 실행: `mise exec -- pnpm install --frozen-lockfile` → `CI=1`으로 `mise exec -- pnpm exec expo prebuild --platform android --no-install` → `android/gradlew -p android bundleRelease assembleRelease`
-5. `assert_upload_signed!`(APK) → `assert_version_code!`(`android/app/build/outputs/bundle/release/output-metadata.json`) — 서명을 먼저 확인한다
+3. `sh("git -C <repo root> archive <ref> | tar -x -C <tmp>")` — `git archive`는 cwd 아래 경로만 묶는데 lane의 cwd는 `fastlane/`이라 `-C`로 repo root를 짚는다. ref·경로는 `Shellwords.shellescape`
+4. `Dir.chdir(tmp)` 안에서 `Fastlane::Helper.with_env_values(signing_env)` 블록으로 실행한다(fastlane 2.242.0은 `sh(..., env:)`를 무시한다): `mise exec -- pnpm install --frozen-lockfile` → `CI=1`으로 `mise exec -- pnpm exec expo prebuild --platform android --no-install` → `android/gradlew -p android bundleRelease assembleRelease`
+5. `assert_upload_signed!`(APK) → `assert_version_code!`(`android/app/build/outputs/apk/release/output-metadata.json`) — 서명을 먼저 확인한다
 6. 산출물 3개를 `artifacts_dir`로 복사하고 `UI.success("빌드 완료: <디렉터리>")`
 
 `mise exec`가 임시 디렉터리에서 trust 오류로 막히면(Step 8에서 확인) 접두를 빼고 Task 4의 How-to·RULES에 함정을 적는다.
@@ -350,14 +350,15 @@ git commit -m "feat: fastlane Android build lane 추가"
 
 **Interfaces:**
 - Consumes: Task 2의 `default_tag`, `verify_ref!`, `require_env!`, `load_credentials`, `find_apksigner`, `assert_upload_signed!`, `artifacts_dir`
+- Produces: `verify_tag!(tag) -> nil` — `git rev-parse -q --verify "refs/tags/<tag>^{commit}"`이 실패하면 `[tag 없음] <tag> — tag가 아닙니다(refs/tags에 없음)`로 `UI.user_error!`
 - Produces: `require_google_play_credentials!(credentials: Hash) -> String` — `credentials.dig("googlePlay", "jsonKey")`를 `File.expand_path`해 돌려준다. 키나 파일이 없으면 `[자격 정보 부족]`으로 `UI.user_error!`
 - task: `mise run release:upload [tag:vX.Y.Z] [validate_only:true]`, `mise run release:publish [tag:vX.Y.Z]`
 - lane: `fastlane android upload` — options `tag` (String, 기본 `default_tag`), `validate_only` (Boolean, 기본 `false`)
-- lane: `fastlane android release` — options `tag` (String). `ref`가 들어오면 `[ref 불가]`로 `UI.user_error!`
+- lane: `fastlane android release` — options `tag` (String). `ref`가 들어오면 `[ref 불가]`로, tag가 `refs/tags/`에 없으면 빌드 전에 `[tag 없음]`으로 `UI.user_error!`
 
 - [ ] **Step 1: 두 lane과 task 2개 작성**
 
-`upload` lane 순서: tag 확정 → `verify_ref!` → `require_env!("ANDROID_HOME")` → `require_google_play_credentials!(credentials: load_credentials)` → 산출물 확인 → `assert_upload_signed!` → `validate_play_store_json_key` → `supply`. 산출물(`app-release.aab`, `app-release.apk`)이 없으면 `[산출물 없음]`으로 `UI.user_error!`.
+`upload` lane 순서: tag 확정 → `verify_ref!` → `verify_tag!` → `require_env!("ANDROID_HOME")` → `require_env!("JAVA_HOME")` → `require_google_play_credentials!(credentials: load_credentials)` → 산출물 확인 → `assert_upload_signed!` → `validate_play_store_json_key` → `supply`. 산출물(`app-release.aab`, `app-release.apk`)이 없으면 `[산출물 없음]`으로 `UI.user_error!`.
 
 ```ruby
 supply(
@@ -369,7 +370,7 @@ supply(
 )
 ```
 
-`release` lane은 `build(options)` 뒤에 `upload(options)`를 부른다.
+`release` lane은 `[ref 불가]` 확인 → `verify_tag!` → `build(options)` → `upload(options)` 순서다. tag 확인을 `build` 앞에 둬야 tag가 아닌 값이 몇 분짜리 빌드를 시작하지 않고 멈춘다.
 
 ```toml
 [tasks."release:upload"]
@@ -391,13 +392,14 @@ printf '{"android":{"storeFile":"/tmp/none.jks"}}' > /tmp/creds-android.json
 printf '{"googlePlay":{"jsonKey":"/tmp/fake-play.json"}}' > /tmp/creds-play.json
 printf '{}' > /tmp/fake-play.json
 mise run release:upload tag:v99.99.99
+mise run release:publish tag:main
 ARIADM_CREDENTIALS=/tmp/creds-android.json mise run release:upload tag:v0.3.1
 ARIADM_CREDENTIALS=/tmp/creds-play.json mise run release:upload tag:v0.3.1
 mise run release:publish ref:HEAD
 rm -f /tmp/creds-android.json /tmp/creds-play.json /tmp/fake-play.json
 ```
 
-Expected: `fastlane lanes`에 lane 3개, `mise tasks ls`에 task 3개. 나머지는 0이 아닌 종료 코드와 각각 `[tag 없음]`, `[자격 정보 부족]`, `[산출물 없음]`, `[ref 불가]`
+Expected: `fastlane lanes`에 lane 3개, `mise tasks ls`에 task 3개. 나머지는 0이 아닌 종료 코드와 각각 `[tag 없음] v99.99.99`, `[tag 없음] main — tag가 아닙니다(refs/tags에 없음)`(빌드를 시작하지 않고 멈춘다), `[자격 정보 부족]`, `[산출물 없음]`, `[ref 불가]`
 
 - [ ] **Step 3: `validate_only` 검증** — 2단계 전제(service account, Play 앱 생성, 첫 수동 업로드)가 있을 때만
 
@@ -429,7 +431,7 @@ Step 3·4를 건너뛰었다면 commit 본문에 `upload lane은 validate_only·
 
 - [ ] **Step 1: `docs/okf/how-to/android-release.md` 작성**
 
-머리는 기존 How-to와 같은 꼴이다: `# Android 출시 가이드 (fastlane)`, `> **Date**: 2026-12-06`, `> **Type**: How-to guide`, `> **목적**: …`, 그다음 제목 밑 목차 리스트. 섹션은 아래 6개만 둔다.
+머리는 기존 How-to와 같은 꼴이다: `# Android 출시 가이드 (fastlane)`, `> **Date**: 2026-12-06`, `> **Type**: How-to guide`, `> **목적**: …`, 150줄 이상이므로 `## 목차` 섹션. 섹션은 아래 6개만 둔다.
 
 | 섹션 | 내용 |
 | :--- | :--- |
@@ -437,7 +439,7 @@ Step 3·4를 건너뛰었다면 commit 본문에 `upload lane은 validate_only·
 | `## 첫 업로드 (Play Console 수동)` | 앱 생성, `mise run release:build tag:<tag>` 산출물의 AAB 수동 업로드, 스토어 등록 양식 체크리스트(개인정보처리방침 URL, 그래픽 자산, 데이터 안전 등 — 메뉴명과 식별값 없이) |
 | `## 이후 release 절차` | 버전 bump → `git:tag-release` → `mise run release:publish` → Play Console에서 production 승격 |
 | `## 기기 운용` | 서명이 달라 교체 설치가 안 되는 조합, 기기 역할 분리, 첫 전환에 uninstall 1회 |
-| `## 문제 해결` | `[서명 오류]`, `[versionCode 오류]`, mise trust, `ANDROID_HOME` 누락 |
+| `## 문제 해결` | `[서명 오류]`, `[versionCode 오류]`, `ANDROID_HOME` 누락, `--verbose` 금지, 잘못된 service account 키 증상 |
 | `## 출처` | React Native signed-apk-android, fastlane supply, Play App Signing, Google Play Developer API Getting Started |
 
 - [ ] **Step 2: `docs/okf/README.md`의 How-to 목록에 항목 추가**

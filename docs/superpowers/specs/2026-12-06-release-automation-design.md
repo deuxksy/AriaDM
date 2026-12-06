@@ -1,6 +1,6 @@
 # Android 출시 자동화 (fastlane) — 설계
 
-> **상태**: 승인됨 (2026-12-06) — reviewer 검토와 사용자 확인을 반영. 같은 날 사용자 피드백(mise task 등록 규칙)으로 진입점을 보강
+> **상태**: 승인됨 (2026-12-06) — reviewer 검토와 사용자 확인을 반영. 같은 날 사용자 피드백(mise task 등록 규칙)으로 진입점을 보강. 구현 실측 반영 (2026-12-06)
 
 ## 목차
 
@@ -125,20 +125,21 @@ docs/okf/README.md               # How-to 목록 항목 추가
 | 명령 | 하는 일 | 끝점 |
 | :--- | :--- | :--- |
 | `mise run release:build` (`tag:` 또는 `ref:`) | preflight → export → install → prebuild → Gradle → 결과 확인 | `build/releases/<이름>/`에 `app-release.aab`, `app-release.apk` |
-| `mise run release:upload tag:vX.Y.Z` (`validate_only:true` 가능) | preflight → AAB 서명 확인 → `supply` | Play `internal` 트랙 |
+| `mise run release:upload tag:vX.Y.Z` (`validate_only:true` 가능) | preflight → APK 서명 확인 → `supply` | Play `internal` 트랙 |
 | `mise run release:publish` | `build` → `upload` | 같음 |
 
 - **진입점**: 명령은 `mise.toml` `[tasks]`에 등록하고 task는 lane을 감싸기만 한다(`fastlane android build`·`upload`·`release`). 문서는 task를 가리킨다
 - **preflight**: `tag` 인자가 없으면 `package.json`의 version으로 `v<version>` tag를 찾는다. HEAD가 tag 뒤의 docs-only commit이어도 tag commit을 빌드한다. tag가 없으면 즉시 실패한다(`git:tag-release`를 먼저 실행)
-- **ref 인자**: `build` 전용이다. tag를 만들기 전 검증에 쓴다. `upload`·`release`는 tag만 받는다
-- **자격 정보**: `build`는 upload key가, `upload`는 upload key와 service account JSON이 없으면 즉시 실패한다. debug 서명 산출물은 만들지 않는다
+- **ref 인자**: `build` 전용이다. tag를 만들기 전 검증에 쓴다. `upload`·`release`는 `refs/tags/`에 있는 tag만 받는다(tag가 아니면 빌드 전에 `[tag 없음]`으로 멈춘다)
+- **자격 정보**: `build`는 upload key가 없으면, `upload`는 service account JSON이 없으면 즉시 실패한다. `upload`의 산출물 확인은 그 뒤에 온다. debug 서명 산출물은 만들지 않는다
 - **환경**: `ANDROID_HOME`·`JAVA_HOME`이 없으면 즉시 실패한다. `JAVA_HOME`은 mise가 주입한다. 경로를 `Fastfile`에 하드코딩하지 않는다
 - **export**: `git archive <ref> | tar -x -C <임시 디렉터리>`. 임시 디렉터리는 repo 밖이고 lane 종료 때 지운다
 - **설치·prebuild**: `pnpm install --frozen-lockfile`, `pnpm exec expo prebuild --platform android --no-install` (비대화형)
 - **빌드**: `android/gradlew -p android bundleRelease assembleRelease`
-- **서명 주입**: 자격 정보를 `ORG_GRADLE_PROJECT_ARIADM_UPLOAD_*` 환경변수로 Gradle에 넘긴다. 값은 로그에 출력하지 않는다
-- **결과 확인**: `apksigner verify --print-certs` 결과가 Android Debug 인증서면 실패한다. AAB의 versionCode가 `YYMMDDhh[0-5]` 형식이 아니면 실패한다
+- **서명 주입**: 자격 정보를 `ORG_GRADLE_PROJECT_ARIADM_UPLOAD_*` 환경변수로 Gradle에 넘긴다. 환경변수는 `Fastlane::Helper.with_env_values` 블록으로 넘긴다(fastlane 2.242.0은 `sh(env:)`를 무시한다). lane의 작업 디렉터리는 `fastlane/`이라 경로는 repo root 기준으로 계산한다. 값은 로그에 출력하지 않는다
+- **결과 확인**: APK의 `apksigner verify --print-certs` 결과가 Android Debug 인증서면 실패한다. versionCode는 APK 옆 `output-metadata.json`에서 읽는다(AAB 옆에는 없다) — `YYMMDDhh[0-5]` 형식이 아니면 실패한다
 - **upload**: `supply(aab:, package_name: "com.zzizily.ariadm", json_key:, track: "internal", release_status: "completed", skip_upload_metadata: true, skip_upload_changelogs: true, skip_upload_images: true, skip_upload_screenshots: true, validate_only:)`. 먼저 `validate_play_store_json_key`로 인증을 확인한다
+- **문서 자동 생성 끔**: `before_all { skip_docs }` — lane 실행마다 `fastlane/README.md`가 재생성되지 않게 한다. lane 설명은 `Fastfile`의 `desc`와 How-to가 담당한다
 
 ### 서명 주입 — `plugins/withAndroidReleaseSigning.js`
 
@@ -220,7 +221,7 @@ graph LR
 3. export 디렉터리의 toolchain → verify: 임시 디렉터리에서 비대화형으로 `mise exec -- node -v`, `pnpm -v`가 mise.toml 버전으로 나온다
 4. `mise run release:build ref:<구현 commit>` → verify: AAB·APK 산출, 서명자가 upload key, versionCode가 `YYMMDDhh[0-5]` 형식, 작업 트리 `git status` 변화 없음
 5. APK 실기기 기동 (사람) → verify: 기기에서 실행된다
-6. `mise run release:upload tag:<tag> validate_only:true` → verify: 첫 수동 업로드 뒤 통과
+6. 다음 release에서 `mise run release:publish validate_only:true` → verify: dry-run 통과. 첫 수동 업로드한 tag로는 확인하지 않는다 — `validate_only`도 AAB를 draft edit에 올린다
 7. 다음 release에서 `mise run release:publish` → verify: Play Console `internal` 트랙에 빌드가 보인다
 
 ### 인도 단계 (제 판단)
@@ -239,8 +240,8 @@ graph LR
 ## 위험
 
 - Ruby 4.0 + fastlane 2.242.0을 이 프로젝트에서 아직 못 돌려봤다 → 검증 2
-- 임시 디렉터리의 `mise.toml`에는 `[hooks]`가 있어 비대화형에서 신뢰(trust) 문제가 될 수 있다 → 검증 3. 안 되면 `mise exec`에 버전을 명시한다
-- export 디렉터리의 첫 빌드는 `node_modules` 설치와 Gradle 설정이 추가된다. 기존 로컬 release 빌드가 9분이었으니 그보다 길다
+- (실측) `mise exec`는 trust 단계 없이 임시 디렉터리에서 동작한다. 빌드는 Gradle 캐시가 따뜻하면 약 4~5분이다. `validate_play_store_json_key`는 실패해도 lane을 멈추지 않는다 — 잘못된 키는 `supply`가 업로드 전에 멈춘다
+- export 디렉터리의 첫 빌드는 `node_modules` 설치와 Gradle 설정이 추가돼 캐시가 따뜻할 때(약 4~5분)보다 길다
 - 첫 AAB의 서명자가 upload key로 등록된다. 첫 업로드는 lane이 만든 AAB여야 한다
 - versionCode spec의 구현이 뒤처지면 검증 4가 막힌다. versionCode spec을 먼저 구현한다. 두 spec이 `app.json` plugins·`mise.toml`·`.ai/RULES.md`를 함께 건드리므로 먼저 merge된 쪽에 맞춘다
 - 같은 working tree에서 다른 Claude 세션이 작업 중이다. 구현은 격리된 worktree에서 하고 commit은 논리 단위별로 나눈다

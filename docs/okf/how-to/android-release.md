@@ -82,17 +82,17 @@ chmod 600 ~/.config/ariadm/credentials.json ~/.config/ariadm/google-play-service
 `supply`는 빌드 1개가 이미 올라간 앱에서만 동작한다. 그래서 첫 release만 수동이다.
 
 1. **앱 생성** — Play Console에서 앱 이름·기본 언어·앱 유형(무료/유료)을 지정한다. 신규 앱은 Play App Signing이 기본이다 — Google이 app signing key를 관리하고 로컬에는 upload key만 둔다
-2. **AAB 빌드** — tag를 만든 뒤(`git:tag-release`) `mise run release:build tag:<tag>`. 산출물은 `build/releases/<tag>/app-release.aab`
+2. **AAB 빌드** — tag를 만든 뒤(`git:tag-release` — `v<version>` annotated tag와 GitHub Release를 만드는 작업, 수동이면 `git tag -a v<version>`) `mise run release:build tag:<tag>`. 산출물은 `build/releases/<tag>/app-release.aab`
 3. **AAB 수동 업로드** — Play Console에 `app-release.aab`를 직접 올린다. 첫 AAB의 서명자(upload key)가 이 앱의 upload key로 등록된다 — 다른 키로 서명한 AAB를 먼저 올리지 않는다
 4. **스토어 등록 양식** — 항목·화면은 Play Console 안내 기준. 미리 준비할 것: 개인정보처리방침 URL(공개 접근 가능), 그래픽 자산(app icon 512×512, feature graphic 1024×500), 데이터 안전(Data safety) 설문, 앱 설명·스크린샷, 콘텐츠 등급·타겟층 설문, 광고 선언, 연락처
-5. **업로드 경로 확인** — service account 초대와 1~4가 끝났으면 `mise run release:upload tag:<tag> validate_only:true`를 먼저 돌린다. 종료 코드 0이면 다음 release부터 lane으로 올릴 수 있다
-   - 실제 Google 업로드 경로는 이 문서 작성 시점(2026-12-06)에 검증하지 못했다(service account가 아직 없었다). 그래서 첫 확인은 `validate_only:true` dry-run이다
-   - 수동으로 올린 빌드와 같은 tag의 AAB는 versionCode가 같아 `release:upload`로 다시 올릴 수 없다 — 첫 빌드는 Play Console에서 승격한다
+5. **업로드 경로 확인** — 첫 release에서는 건너뛴다. 수동으로 올린 빌드와 같은 tag의 AAB는 versionCode가 같아 lane으로 다시 올릴 수 없다(`validate_only:true`도 AAB를 Play의 draft edit에 올린다) — 첫 빌드는 Play Console에서 승격한다
+   - 확인은 다음 release에서 한다: `mise run release:publish validate_only:true`로 흐름을 본 뒤 `mise run release:publish`를 실행한다
+   - 실제 Google Play 업로드 경로는 이 문서 작성 시점(2026-12-06)에 실측하지 못했다(Unverified) — 그 첫 실행에서 확인한다
 
 ## 이후 release 절차
 
 1. **버전 bump** — `package.json`의 `version`을 올린 commit (현행 절차)
-2. **tag·GitHub Release** — `git:tag-release`로 `v<version>` tag와 Release notes를 만든다
+2. **tag·GitHub Release** — `git:tag-release`로 `v<version>` annotated tag와 Release notes를 만든다 (수동이면 `git tag -a v<version>`)
 3. **빌드·업로드** — `mise run release:publish`
 4. **production 승격** — Play Console에서 internal 트랙 빌드를 확인하고 production으로 승격한다 (사람이 한다 — 자동화 대상이 아니다)
 
@@ -102,7 +102,7 @@ chmod 600 ~/.config/ariadm/credentials.json ~/.config/ariadm/google-play-service
 - 빌드는 `git archive`로 tag 소스를 repo 밖 임시 디렉터리에 꺼내 한다 — 작업 트리(`android/`, `node_modules`)는 건드리지 않는다
 - Gradle 캐시가 따뜻하면 약 4~5분(기준 머신 기준). 새 기계의 첫 빌드는 더 길다
 - 산출물 `build/releases/<tag>/` — `app-release.aab`, `app-release.apk`, `output-metadata.json` (`build/`은 gitignore 대상)
-- 서명 확인은 APK로 한다. Play에 올라가는 AAB는 같은 빌드의 산출물이고 따로 검증하지 않는다
+- 서명과 versionCode 확인은 APK로 한다 — 서명은 `apksigner`, versionCode는 APK 옆의 `output-metadata.json`(AAB 옆에는 없다). Play에 올라가는 AAB는 같은 빌드의 산출물이고 따로 검증하지 않는다
 - 분리 실행: `mise run release:build tag:<tag>` → `mise run release:upload tag:<tag>`. tag 전 검증은 `mise run release:build ref:<commit>` — `upload`·`publish`는 `ref:`를 받지 않는다
 - 업로드 전에 흐름을 확인하려면 `validate_only:true` dry-run — [문제 해결](#문제-해결) 참고
 
@@ -123,15 +123,17 @@ chmod 600 ~/.config/ariadm/credentials.json ~/.config/ariadm/google-play-service
 
 ## 문제 해결
 
-lane은 원인을 `[접두] 메시지` 형태로 출력하고 즉시 멈춘다. 대부분은 빌드 전 preflight에서 걸리고, `[서명 오류]`·`[versionCode 오류]`는 빌드 뒤 산출물 확인에서 걸린다 — 둘 다 산출물을 `build/releases/`로 옮기기 전이다.
+lane은 원인을 `[접두] 메시지` 형태로 출력하고 즉시 멈춘다. 대부분은 빌드 전 preflight에서 걸리고, `[서명 오류]`·`[versionCode 오류]`는 빌드 뒤 산출물 확인에서 걸린다 — build lane에서는 둘 다 산출물을 `build/releases/`로 옮기기 전이다. `[서명 오류]`는 `upload` lane도 이미 복사된 산출물에 대해 낸다.
 
 | 출력 | 원인 | 조치 |
 | :--- | :--- | :--- |
-| `[서명 오류] app-release.apk이(가) Android Debug 인증서로 서명되었다` | tag 시점 소스에 서명 plugin(`plugins/withAndroidReleaseSigning.js`)이 없다 — plugin 추가 전의 옛 tag | 서명 plugin이 들어간 tag를 쓴다 |
+| `[서명 오류] app-release.apk이(가) Android Debug 인증서로 서명되었다` | tag 시점 소스에 서명 plugin(`plugins/withAndroidReleaseSigning.js`)이 없다(plugin 추가 전의 옛 tag), 또는 `storeFile`이 debug keystore를 가리킨다 | 서명 plugin이 들어간 tag를 쓴다. `storeFile`이 upload key를 가리키는지 확인한다 |
 | `[versionCode 오류] <경로>: <값>` | tag 시점 소스에 versionCode plugin(`plugins/withVersionCode.js`)이 없다 | versionCode plugin이 들어간 tag를 쓴다 |
 | `[환경 없음] ANDROID_HOME` | `ANDROID_HOME`이 export되지 않았다 | [전제 조건](#전제-조건)대로 export |
-| `[환경 없음] JAVA_HOME` | `mise run` 없이 `fastlane`을 직접 불렀다 | `mise run release:*`로 실행 |
-| `[tag 없음] <ref>` | tag(또는 ref)가 없다 | `git:tag-release` 뒤 다시 실행, tag명 확인 |
+| `[환경 없음] JAVA_HOME` | `mise run` 없이 `fastlane`을 직접 불렀다 — `build`·`upload` lane이 apksigner(Java)에 쓴다 | `mise run release:*`로 실행 |
+| `[환경 없음] ANDROID_HOME/build-tools 아래에 안정 버전 apksigner를 찾을 수 없습니다` | `$ANDROID_HOME/build-tools/`에 안정 버전(점으로 이어진 이름)이 없다 — `-rc`·`-preview`는 후보에서 제외된다 | `sdkmanager`로 안정 버전 build-tools를 설치한다 |
+| `[tag 없음] <ref>` | tag(또는 ref)가 없다 | `git:tag-release`(`v<version>` annotated tag와 GitHub Release를 만드는 작업, 수동이면 `git tag -a v<version>`) 뒤 다시 실행, tag명 확인 |
+| `[tag 없음] <tag> — tag가 아닙니다(refs/tags에 없음)` | `upload`·`publish`에 tag가 아닌 값(branch명 등)을 넘겼다 — 둘은 `refs/tags/`에 있는 tag만 받는다 | tag를 만든 뒤 tag명을 확인한다 |
 | `[자격 정보 없음] <경로>` | `credentials.json`이 없다 | [자격 정보 파일](#자격-정보-파일)대로 만든다 |
 | `[자격 정보 오류] <경로>` | `credentials.json`을 JSON으로 파싱할 수 없다 | JSON 문법 확인 |
 | `[자격 정보 부족] <키 목록>` | `android` 키 또는 `googlePlay.jsonKey`가 비어 있다 | 빠진 값을 채운다 |
@@ -149,11 +151,11 @@ service account key가 잘못됐다. `validate_play_store_json_key`는 실패해
 
 ### 전체 흐름 dry-run
 
-`mise run release:publish validate_only:true` — 빌드는 실제로 돌리고 업로드는 검증만 한다. AAB는 Play의 draft edit에 올라가고 commit되지 않으므로 Play Console에 반영되는 것이 없다. 빌드 산출물이 이미 있으면 `mise run release:upload tag:<tag> validate_only:true`로 업로드 경로만 확인한다.
+`mise run release:publish validate_only:true` — 빌드는 실제로 돌리고 업로드는 검증만 한다. AAB는 Play의 draft edit에 올라가고 commit되지 않으므로 Play Console에 반영되는 것이 없다. Play에 반영되지 않는다는 점은 2단계 실측에서 확인한다. 빌드 산출물이 이미 있으면 `mise run release:upload tag:<tag> validate_only:true`로 업로드 경로만 확인한다.
 
 ### 기타
 
-- lane 실행마다 `fastlane/report.xml`이 남는다 — gitignore 대상이라 무시한다. `fastlane/README.md`는 재생성되지 않는다
+- lane 실행마다 `fastlane/report.xml`이 남는다 — gitignore 대상이라 무시한다. `fastlane/README.md`는 생성되지 않는다
 - Gradle 경고 `Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.`은 template·plugin에서 오는 정보성 경고다 — 빌드는 성공한다
 
 ## 출처
