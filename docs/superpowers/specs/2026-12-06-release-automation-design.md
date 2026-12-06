@@ -35,7 +35,7 @@ tag 하나로 Android 서명 빌드(AAB)를 만들고 Play `internal` 트랙에 
 
 - versionCode 부여 규칙 — [2026-12-06-version-code-design.md](2026-12-06-version-code-design.md)(빌드 시각 기반)가 담당한다
 - iOS lane, GitHub Actions 워크플로
-- 스토어 메타데이터(스크린샷·설명·change log) 관리 — notes의 Source of Truth는 GitHub Release다
+- 스토어 메타데이터(스크린샷·설명·change log) 관리 — notes의 Source of Truth는 GitHub Release다. 2026-12-07 변경: 사용자 요청으로 텍스트·이미지를 올리는 lane(`release:metadata`)을 추가했다. change log는 여전히 올리지 않는다
 - production 승격 자동화 — Play Console에서 사람이 승격한다
 - GitHub Release에 APK 첨부, 사이드로드 채널
 - 버전 bump 절차 변경 — 현행(수동 commit)을 유지한다

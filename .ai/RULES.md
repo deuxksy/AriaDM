@@ -46,11 +46,11 @@
 ## Android 출시 (fastlane)
 
 - `mise run release:build [tag:<tag> | ref:<commit>]` — tag 시점 소스를 upload key로 서명해 AAB·APK 빌드. 산출물 `build/releases/<tag>/`(`app-release.aab`·`app-release.apk`·`output-metadata.json`)
-- `mise run release:upload tag:<tag> [validate_only:true]` — 산출 AAB를 Play internal 트랙에 업로드. `mise run release:publish [tag:<tag>]` — build 뒤 upload. `tag:` 생략 시 `v<package.json version>`
+- `mise run release:upload tag:<tag> [validate_only:true]` — 산출 AAB를 Play internal 트랙에 업로드. `mise run release:metadata [validate_only:true]` — 스토어 등록정보(텍스트·이미지)를 Play에 업로드, 빌드 없음. `mise run release:publish [tag:<tag>]` — build 뒤 upload. `tag:` 생략 시 `v<package.json version>`
 - `android:release`·`android:bundle`은 로컬 산출물(debug 서명), `release:*`은 스토어 배포(upload 서명) — 역할이 다르다
 - `ANDROID_HOME`을 먼저 export한다(brew: `/opt/homebrew/share/android-commandlinetools`). `JAVA_HOME`은 mise가 주입한다
 - 서명은 `plugins/withAndroidReleaseSigning.js`가 주입한다 — `ARIADM_UPLOAD_*` 속성이 없으면 debug 서명으로 돌아간다. 자격 정보는 repo 밖 `~/.config/ariadm/credentials.json`에만 둔다
-- 절차(키 생성·첫 수동 업로드·release 흐름·문제 해결)는 `docs/okf/how-to/android-release.md`([Android 출시 가이드](../docs/okf/how-to/android-release.md)) 참고 — 여기 적지 않는다
+- 절차(키 생성·첫 업로드·스토어 메타데이터·release 흐름·문제 해결)는 `docs/okf/how-to/android-release.md`([Android 출시 가이드](../docs/okf/how-to/android-release.md)) 참고 — 여기 적지 않는다
 
 ## 컨벤션
 

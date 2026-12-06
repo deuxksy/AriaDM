@@ -9,6 +9,7 @@
 - [전제 조건](#전제-조건)
 - [첫 업로드](#첫-업로드)
 - [이후 release 절차](#이후-release-절차)
+- [스토어 메타데이터](#스토어-메타데이터)
 - [기기 운용](#기기-운용)
 - [문제 해결](#문제-해결)
 - [출처](#출처)
@@ -84,7 +85,7 @@ chmod 600 ~/.config/ariadm/credentials.json ~/.config/ariadm/google-play-service
 
 1. **앱 생성** — Play Console에서 앱 이름·기본 언어·앱 유형(무료/유료)을 지정한다. 신규 앱은 Play App Signing이 기본이다 — Google이 app signing key를 관리하고 로컬에는 upload key만 둔다
 2. **AAB 빌드** — tag를 만든 뒤(`git:tag-release` — `v<version>` annotated tag와 GitHub Release를 만드는 작업, 수동이면 `git tag -a v<version>`) `mise run release:build tag:<tag>`. 산출물은 `build/releases/<tag>/app-release.aab`
-3. **업로드** — `mise run release:upload tag:<tag>`. 첫 AAB의 서명자(upload key)가 이 앱의 upload key로 등록된다 — 다른 키로 서명한 AAB를 먼저 올리지 않는다. lane은 테스터와 스토어 메타데이터를 올리지 않는다 — 테스터는 Play Console의 내부 테스트 > 테스터 탭에서 이메일 목록으로 추가한다
+3. **업로드** — `mise run release:upload tag:<tag>`. 첫 AAB의 서명자(upload key)가 이 앱의 upload key로 등록된다 — 다른 키로 서명한 AAB를 먼저 올리지 않는다. lane은 테스터를 등록하지 않는다 — 테스터는 Play Console의 내부 테스트 > 테스터 탭에서 이메일 목록으로 추가한다. 스토어 문구·이미지는 `mise run release:metadata`로 올린다
 4. **스토어 등록 양식** — 항목·화면은 Play Console 안내 기준. 미리 준비할 것: 개인정보처리방침 URL(공개 접근 가능), 그래픽 자산(app icon 512×512, feature graphic 1024×500), 데이터 안전(Data safety) 설문, 앱 설명·스크린샷, 콘텐츠 등급·타겟층 설문, 광고 선언, 연락처
 5. **업로드 경로 확인** — 올린 tag와 같은 AAB는 versionCode가 같아 lane으로 다시 올릴 수 없다(`validate_only:true`도 AAB를 Play의 draft edit에 올린다). 확인은 다음 release에서 한다
    - `mise run release:publish validate_only:true`로 흐름을 본 뒤 `mise run release:publish`를 실행한다
@@ -106,6 +107,27 @@ chmod 600 ~/.config/ariadm/credentials.json ~/.config/ariadm/google-play-service
 - 서명과 versionCode 확인은 APK로 한다 — 서명은 `apksigner`, versionCode는 APK 옆의 `output-metadata.json`(AAB 옆에는 없다). Play에 올라가는 AAB는 같은 빌드의 산출물이고 따로 검증하지 않는다
 - 분리 실행: `mise run release:build tag:<tag>` → `mise run release:upload tag:<tag>`. tag 전 검증은 `mise run release:build ref:<commit>` — `upload`·`publish`는 `ref:`를 받지 않는다
 - 업로드 전에 흐름을 확인하려면 `validate_only:true` dry-run — [문제 해결](#문제-해결) 참고
+
+## 스토어 메타데이터
+
+스토어 등록정보(앱 이름·설명·아이콘·그래픽 이미지·스크린샷)는 `fastlane/metadata/android/`에 두고 `mise run release:metadata`로 올린다. 빌드는 올리지 않는다.
+
+```text
+fastlane/metadata/android/
+  en-US/
+    title.txt, short_description.txt, full_description.txt
+    images/icon.png, images/featureGraphic.png
+    images/phoneScreenshots/*.png
+  ko-KR/, zh-CN/, ja-JP/   같은 구조
+```
+
+- 언어 폴더는 Play locale 코드다. 아이콘과 그래픽 이미지는 지역화 대상이 아니라서 `en-US/images/`에만 둔다
+- 규격: 앱 아이콘 512×512 32비트 PNG(알파 있음, 1MB 이하), 그래픽 이미지 1024×500 JPEG 또는 24비트 PNG(알파 없음), 스크린샷은 각 변 320~3,840px이고 긴 변이 짧은 변의 2배 이하, 2장 이상 (확인 기준일 2026-12-07)
+- `__tests__/storeMetadata.test.js`(`pnpm test`)가 글자 수(앱 이름 30자, 간단한 설명 80자, 자세한 설명 4,000자)와 이미지 규격을 검증한다
+- 흐름만 확인하려면 `mise run release:metadata validate_only:true`
+- release 인자 없이 실행하면 트랙(기본 `internal`)의 최신 빌드에 붙여 올린다. 다른 빌드나 트랙은 `version_code:<n>`, `track:<track>`으로 지정한다
+- change log는 올리지 않는다 — notes의 Source of Truth는 GitHub Release다
+- supply는 로컬에 없는 스크린샷을 Play에서 지운다(기본 동작). 스크린샷을 유지하려면 로컬 폴더에 파일을 남겨 둔다
 
 ## 기기 운용
 
@@ -142,6 +164,7 @@ lane은 원인을 `[접두] 메시지` 형태로 출력하고 즉시 멈춘다. 
 | `[산출물 없음] <디렉터리> — <파일>` | `release:upload`인데 해당 tag 빌드 산출물이 없다 | `mise run release:build tag:<tag>` 먼저 |
 | `[ref 불가] ref는 release:build 전용이다: <ref>` | `upload`·`publish`에 `ref:`를 넘겼다 | `tag:`를 쓴다 |
 | `Google Api Error: Invalid request - The caller does not have permission` | service account가 Play Console에 초대되지 않았거나 앱 권한이 없다 | [service account 준비](#service-account-준비)대로 초대하고 몇 분 뒤 다시 실행한다 |
+| `Could not find release for version code '' to update changelog` | supply 2.242가 빌드 없이 메타데이터만 올릴 때 release를 찾을 `version_code`를 요구한다 | `supply`를 직접 부르지 않고 `mise run release:metadata`를 쓴다 — lane이 트랙의 최신 빌드 번호를 넘긴다 |
 
 ### Could not establish a connection to Google Play Store
 
