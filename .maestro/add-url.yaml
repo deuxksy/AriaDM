@@ -1,6 +1,6 @@
 # 사전 조건: docker compose up -d --wait (aria2 + fileserver) + dev build 에뮬레이터 설치
 # 실행: maestro test .maestro/add-url.yaml
-appId: com.zzizily.ariadm
+appId: com.zzizily.ariadm.dev
 env:
   HOST: 10.0.2.2      # Android 에뮬레이터 → 호스트 루프백
   SECRET: it-secret

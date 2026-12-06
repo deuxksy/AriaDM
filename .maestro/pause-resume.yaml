@@ -1,7 +1,7 @@
 # 사전 조건: add-url.yaml 선행 실행 (testfile 항목 존재)
 # 실행: maestro test .maestro/pause-resume.yaml
 # 상세 화면 액션은 확인 Alert(시스템 다이얼로그)을 거치므로 각 액션 2회 탭 — 버튼 1회 + Alert 확인 1회
-appId: com.zzizily.ariadm
+appId: com.zzizily.ariadm.dev
 ---
 - launchApp
 - tapOn: '.*testfile.*'

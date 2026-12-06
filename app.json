@@ -37,6 +37,7 @@
     "plugins": [
       "./plugins/withNoApsEnvironment",
       "./plugins/withDevSigning",
+      "./plugins/withDevAppIdentity",
       "./plugins/withAndroidReleaseSigning",
       "./plugins/withCleartextHttp",
       "./plugins/withVersionCode",
