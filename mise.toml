@@ -25,7 +25,7 @@ description = "tag 시점 소스를 upload key로 서명해 AAB·APK 빌드 — 
 run = "fastlane android build"
 
 [tasks."release:upload"]
-description = "산출 AAB를 Play internal 트랙에 업로드 — fastlane android upload"
+description = "산출 AAB를 Play 트랙에 업로드(기본 internal, track:production 가능) — fastlane android upload"
 run = "fastlane android upload"
 
 [tasks."release:metadata"]

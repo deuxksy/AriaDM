@@ -158,7 +158,7 @@ platform :android do
     UI.success("빌드 완료: #{dir}")
   end
 
-  desc "tag 빌드 산출물의 서명을 확인해 AAB를 Play internal 트랙에 올린다"
+  desc "tag 빌드 산출물의 서명을 확인해 AAB를 Play 트랙(기본 internal)에 올린다"
   lane :upload do |options|
     UI.user_error!("[ref 불가] ref는 release:build 전용이다: #{options[:ref]}") if options[:ref]
     tag = options[:tag] || default_tag
@@ -179,7 +179,7 @@ platform :android do
     validate_play_store_json_key(json_key: json_key)
     supply(
       aab: aab, package_name: "com.zzizily.ariadm", json_key: json_key,
-      track: "internal", release_status: "completed",
+      track: options[:track] || "internal", release_status: "completed",
       skip_upload_metadata: true, skip_upload_changelogs: true,
       skip_upload_images: true, skip_upload_screenshots: true,
       validate_only: options[:validate_only] || false,
