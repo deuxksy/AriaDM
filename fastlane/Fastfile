@@ -37,6 +37,13 @@ def verify_ref!(ref)
   UI.user_error!("[tag 없음] #{ref}") unless found
 end
 
+# upload·release는 스토어 경로라 tag여야 한다 — verify_ref!는 branch·commit도 통과시킨다
+def verify_tag!(tag)
+  # 인자 배열로 넘겨 shell을 거치지 않는다 — tag는 사용자 입력이다
+  found = system("git", "rev-parse", "-q", "--verify", "refs/tags/#{tag}^{commit}", out: File::NULL, err: File::NULL)
+  UI.user_error!("[tag 없음] #{tag} — tag가 아닙니다(refs/tags에 없음)") unless found
+end
+
 def require_env!(name)
   value = ENV[name]
   UI.user_error!("[환경 없음] #{name}") if value.nil? || value.empty?
@@ -65,16 +72,22 @@ end
 
 # service account JSON은 경로만 다룬다 — 내용(private key)은 supply가 파일에서 직접 읽는다
 def require_google_play_credentials!(credentials:)
-  key = credentials.dig("googlePlay", "jsonKey")
+  google_play = credentials["googlePlay"]
+  # googlePlay가 Hash가 아니면 dig가 TypeError로 죽는다 — 비어 있는 것과 같이 취급한다
+  key = google_play.is_a?(Hash) ? google_play["jsonKey"] : nil
   UI.user_error!("[자격 정보 부족] googlePlay.jsonKey") if key.nil? || key.to_s.empty?
   path = File.expand_path(key)
   UI.user_error!("[자격 정보 부족] googlePlay.jsonKey 파일이 없다: #{path}") unless File.file?(path)
   path
 end
 
+# preview build-tools(-rc, -preview)의 apksigner는 안정 버전과 동작이 다를 수 있다 — 점으로 이어진 버전만 후보로 삼는다
 def find_apksigner
-  Dir.glob(File.join(ENV.fetch("ANDROID_HOME"), "build-tools", "*", "apksigner"))
-     .max_by { |path| File.basename(File.dirname(path)).split(/[.-]/).map(&:to_i) }
+  stable = Dir.glob(File.join(ENV.fetch("ANDROID_HOME"), "build-tools", "*", "apksigner"))
+              .select { |path| File.basename(File.dirname(path)).match?(/\A\d+(\.\d+)*\z/) }
+  apksigner = stable.max_by { |path| File.basename(File.dirname(path)).split(".").map(&:to_i) }
+  UI.user_error!("[환경 없음] ANDROID_HOME/build-tools 아래에 안정 버전 apksigner를 찾을 수 없습니다") unless apksigner
+  apksigner
 end
 
 def assert_upload_signed!(apk:, apksigner:)
@@ -150,7 +163,10 @@ platform :android do
     UI.user_error!("[ref 불가] ref는 release:build 전용이다: #{options[:ref]}") if options[:ref]
     tag = options[:tag] || default_tag
     verify_ref!(tag)
+    verify_tag!(tag)
     require_env!("ANDROID_HOME")
+    # apksigner가 Java를 쓴다
+    require_env!("JAVA_HOME")
     json_key = require_google_play_credentials!(credentials: load_credentials)
     dir = artifacts_dir(tag)
     aab = File.join(dir, "app-release.aab")
@@ -174,6 +190,8 @@ platform :android do
   lane :release do |options|
     # build는 ref를 받으므로 빌드 전에 막는다
     UI.user_error!("[ref 불가] ref는 release:build 전용이다: #{options[:ref]}") if options[:ref]
+    # 빌드는 수 분 걸린다 — tag가 아니면 빌드 전에 멈춘다
+    verify_tag!(options[:tag] || default_tag)
     build(options)
     upload(options)
   end
