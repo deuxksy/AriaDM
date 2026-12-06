@@ -21,8 +21,8 @@ Android `versionCode`를 빌드 시각(KST) 기준 `YYMMDDhh`×10 + 분÷10(0–
 - **계산 시점**: Gradle configuration 시점. `android/gradle.properties`에 configuration cache가 없어서 유효하며, 캐시를 켜면 재사용 시 옛 번호가 남으니 그 전에 provider 기반으로 바꿔야 한다
 - **주입 방식**: `defaultConfig`의 `versionCode <정수>` 행을 `versionCode buildTimeVersionCode`로 바꾸고, 계산 헬퍼를 `android {` 블록 앞에 넣는다
 - **실패 방식**: 바꿀 행이나 `android {` 블록을 못 찾으면 조용히 건너뛰지 않고 prebuild에서 오류로 멈춘다 (Expo 템플릿 변경 감지)
-- **멱등성**: prebuild마다 Expo가 파일의 첫 `versionCode.*` 행을 `app.json` 값(1)으로 되돌린 뒤 plugin이 실행된다. plugin은 "헬퍼가 없으면 넣고, 행은 항상 계산식으로 맞춘다"로 동작해 prebuild를 반복해도 결과가 같다 (격리 prebuild로 비-clean 2회·clean 1회 확인). 주입 블록에는 소문자 `versionCode`·`versionName "`를 쓰지 않아 Expo의 되돌리기 정규식과 겹치지 않는다
-- **mise task**: 반영과 빌드 명령을 `mise.toml`에 등록한다 — `android:prebuild`(prebuild), `android:release`(prebuild 의존 + `assembleRelease`). `mise run` 안에서는 `JAVA_HOME`이 mise JDK로 주입돼 기존 `$(mise where java)` 우회가 필요 없다
+- **멱등성**: prebuild마다 Expo가 파일의 첫 `versionCode.*` 행을 `app.json` 값(1)으로 되돌린 뒤 plugin이 실행된다. plugin은 "헬퍼가 없으면 넣고, 행은 항상 계산식으로 맞춘다"로 동작해 prebuild를 반복해도 결과가 같다 (단위 테스트·실제 mod chain 검증, 격리 사본에서 `--no-clean` prebuild 2회 확인). 주입 블록에는 소문자 `versionCode`·`versionName "`를 쓰지 않아 Expo의 되돌리기 정규식과 겹치지 않는다
+- **mise task**: 반영과 빌드 명령을 `mise.toml`에 등록한다 — `android:prebuild`(`expo prebuild --no-clean`), `android:release`(prebuild 의존 + `assembleRelease`). SDK 57은 `expo prebuild`가 기본으로 `android/`를 지우고 재생성하므로(`--no-clean`을 줘야 기존 폴더에 반영), 반영용 task는 `--no-clean`을 쓴다 — 재생성하면 `local.properties`·빌드 캐시가 사라지고 symlink로 연결한 `android/`가 실제 디렉터리로 바뀐다. `mise run` 안에서는 `JAVA_HOME`이 mise JDK로 주입돼 기존 `$(mise where java)` 우회가 필요 없다
 
 ## 변경 범위
 
@@ -43,7 +43,7 @@ Android `versionCode`를 빌드 시각(KST) 기준 `YYMMDDhh`×10 + 분÷10(0–
 ## 검증
 
 - `pnpm test -- versionCodePlugin` — 주입·멱등·복원·오류 종류 통과
-- 격리 사본에서 `expo prebuild --platform android --no-install` 반복 — 비-clean 2회·clean 1회 뒤에도 `versionCode buildTimeVersionCode` 유지, 헬퍼 1회
+- 격리 사본에서 `expo prebuild --platform android --no-install --no-clean` 2회 — 오래된 상태(versionName·versionCode 1)에서 `versionName`이 `app.json` 값으로 동기화되고 `versionCode buildTimeVersionCode` 유지, 헬퍼 1회, `Clearing` 0회, `local.properties` 보존. (2026-12-06 정정: 초기 검증은 `--no-clean` 없이 실행돼 매번 재생성된 결과였다)
 - `pnpm typecheck && pnpm test` — 기존 테스트 회귀 없음
 - `mise tasks ls`·`mise run --dry-run android:release` — task 등록과 의존 순서 확인
 - S25 실빌드 후 `adb shell dumpsys package com.zzizily.ariadm | grep versionCode` — 설치값이 `YYMMDDhh[0-5]` 형식이고 시각(KST)이 빌드 시점과 일치

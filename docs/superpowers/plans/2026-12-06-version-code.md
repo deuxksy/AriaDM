@@ -15,7 +15,7 @@
 - 형식: `YYMMDDhh`(Asia/Seoul) × 10 + `minute / 10`(정수 나눗셈). 헬퍼 이름 `buildTimeVersionCode`
 - 주입 블록에 소문자 `versionCode`와 `versionName "`를 쓰지 않는다 — Expo prebuild가 그 정규식의 첫 줄을 되돌린다
 - 기존 plugin 관례: CommonJS, `require('expo/config-plugins')`, `module.exports = <함수>`
-- 이 작업 트리에서 `expo prebuild`를 실행하지 않는다 — 검증은 격리 사본에서만 (prebuild가 `android/`를 클리어할 수 있음)
+- 이 작업 트리에서 `expo prebuild`를 실행하지 않는다 — 검증은 격리 사본에서만. SDK 57은 `expo prebuild`가 기본으로 `android/`를 지우고 재생성하므로, 기존 폴더에 반영할 때는 `--no-clean`을 쓴다
 - 커밋·push는 사용자 확인 뒤에만
 
 ## Review Focus
@@ -135,13 +135,13 @@ Expected: PASS — 6 tests
 REPO=$PWD; LAB="$CLAUDE_JOB_DIR/tmp/plan-lab"; rm -rf "$LAB"; mkdir -p "$LAB"
 cp "$REPO/app.json" "$REPO/package.json" "$LAB/"; cp -R "$REPO/plugins" "$LAB/plugins"
 ln -s "$REPO/node_modules" "$LAB/node_modules"; ln -s "$REPO/assets" "$LAB/assets"
-for n in 1 2; do (cd "$LAB" && CI=1 pnpm exec expo prebuild --platform android --no-install); done
+for n in 1 2; do (cd "$LAB" && CI=1 pnpm exec expo prebuild --platform android --no-install --no-clean); done
 (cd "$LAB" && CI=1 pnpm exec expo prebuild --platform android --no-install --clean)
 grep -c 'def buildTimeVersionCode =' "$LAB/android/app/build.gradle"
 grep -n 'versionCode' "$LAB/android/app/build.gradle"
 ```
 
-Expected: 마지막 두 명령이 `1` 과 `versionCode buildTimeVersionCode` 한 줄. `versionCode 1` 잔여 없음.
+Expected: 마지막 두 명령이 `1` 과 `versionCode buildTimeVersionCode` 한 줄. `versionCode 1` 잔여 없음. `--no-clean` 실행에서는 `Clearing android`이 출력되지 않는다.
 
 - [ ] **Step 7: 커밋 (사용자 확인 뒤)**
 
@@ -166,8 +166,8 @@ git commit -m "feat: Android versionCode를 빌드 시각 기반으로 자동 �
 
 ```toml
 [tasks."android:prebuild"]
-description = "app.json·config plugin을 android/에 반영 (versionName·versionCode 포함)"
-run = "pnpm exec expo prebuild --platform android"
+description = "app.json·config plugin을 기존 android/에 반영 (versionName·versionCode 포함)"
+run = "pnpm exec expo prebuild --platform android --no-clean"
 
 [tasks."android:release"]
 description = "Android release APK 빌드 — prebuild 포함, versionCode는 빌드 시각 기반 자동 부여"

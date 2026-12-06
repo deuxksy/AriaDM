@@ -7,8 +7,8 @@ java = "21"
 enter = "git pull --ff-only"
 
 [tasks."android:prebuild"]
-description = "app.json·config plugin을 android/에 반영 (versionName·versionCode 포함)"
-run = "pnpm exec expo prebuild --platform android"
+description = "app.json·config plugin을 기존 android/에 반영 (versionName·versionCode 포함)"
+run = "pnpm exec expo prebuild --platform android --no-clean"
 
 [tasks."android:release"]
 description = "Android release APK 빌드 — prebuild 포함, versionCode는 빌드 시각 기반 자동 부여"
