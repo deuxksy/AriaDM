@@ -21,6 +21,12 @@ describe('fastlane 스토어 메타데이터', () => {
   test('앱 이름은 모든 언어에서 AriaDM으로 시작한다', () => {
     LOCALES.forEach((locale) => expect(read(locale, 'title').trim().startsWith('AriaDM')).toBe(true));
   });
+
+  test.each(LOCALES)('%s: 출시 노트가 있고 500자 이내다', (locale) => {
+    const notes = read(locale, 'changelogs/default');
+    expect(notes.trim().length).toBeGreaterThan(0);
+    expect(length(notes)).toBeLessThanOrEqual(500);
+  });
 });
 
 // PNG 헤더(IHDR)에서 폭·높이·색상 유형(2=RGB, 6=RGBA)과 파일 크기를 읽는다

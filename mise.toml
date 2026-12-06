@@ -29,7 +29,7 @@ description = "산출 AAB를 Play 트랙에 업로드(기본 internal, track:pro
 run = "fastlane android upload"
 
 [tasks."release:metadata"]
-description = "스토어 등록정보(텍스트·이미지)를 Play에 업로드 — 빌드 없음, fastlane android metadata"
+description = "스토어 등록정보(텍스트·이미지·출시 노트)를 Play에 업로드 — 빌드 없음, fastlane android metadata"
 run = "fastlane android metadata"
 
 [tasks."release:publish"]

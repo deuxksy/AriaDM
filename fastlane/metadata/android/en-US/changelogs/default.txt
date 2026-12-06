@@ -1,0 +1,10 @@
+First release on Google Play.
+
+• Control the aria2 on your own NAS or server: add, pause, resume, and remove downloads
+• Live upload and download speeds
+• Add by URL, magnet link, or torrent file
+• Completion notifications
+• Multiple server profiles with a connection test
+• Dark and light theme, four languages
+
+Settings now links to our privacy policy, and the app icon is refreshed.

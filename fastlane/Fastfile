@@ -200,7 +200,7 @@ platform :android do
     )
   end
 
-  desc "스토어 등록정보(텍스트·이미지)를 Play에 올린다 — 빌드는 올리지 않는다"
+  desc "스토어 등록정보(텍스트·이미지·출시 노트)를 Play에 올린다 — 빌드는 올리지 않는다"
   lane :metadata do |options|
     track = options[:track] || "internal"
     json_key = require_google_play_credentials!(credentials: load_credentials)
@@ -211,7 +211,7 @@ platform :android do
       track: track, version_code: version_code,
       # lane의 cwd는 fastlane/이라 supply 기본 경로(./fastlane/metadata/android)가 어긋난다
       metadata_path: File.join(REPO_ROOT, "fastlane", "metadata", "android"),
-      skip_upload_aab: true, skip_upload_apk: true, skip_upload_changelogs: true,
+      skip_upload_aab: true, skip_upload_apk: true,
       validate_only: options[:validate_only] || false,
     )
   end
