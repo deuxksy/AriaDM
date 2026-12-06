@@ -1,0 +1,133 @@
+# Android 출시 lane — 직접 부르지 않고 mise.toml의 release:* task가 감싼다
+require "fileutils"
+require "json"
+require "shellwords"
+require "tmpdir"
+
+default_platform(:android)
+
+# lane은 fastlane/ 디렉터리를 cwd로 실행된다 — 산출물 경로는 cwd가 아니라 Fastfile 위치를 기준으로 잡는다
+REPO_ROOT = File.expand_path("..", __dir__)
+
+# credentials.json 키 → Gradle 속성 환경변수. Gradle은 ORG_GRADLE_PROJECT_<이름>을 project property로 바꾼다
+# (plugins/withAndroidReleaseSigning.js가 ARIADM_UPLOAD_* 이름을 읽는다)
+SIGNING_ENV_KEYS = {
+  "storeFile" => "ORG_GRADLE_PROJECT_ARIADM_UPLOAD_STORE_FILE",
+  "storePassword" => "ORG_GRADLE_PROJECT_ARIADM_UPLOAD_STORE_PASSWORD",
+  "keyAlias" => "ORG_GRADLE_PROJECT_ARIADM_UPLOAD_KEY_ALIAS",
+  "keyPassword" => "ORG_GRADLE_PROJECT_ARIADM_UPLOAD_KEY_PASSWORD",
+}.freeze
+
+def default_tag
+  "v#{JSON.parse(File.read(File.join(REPO_ROOT, "package.json")))["version"]}"
+end
+
+def resolve_ref(options)
+  options[:ref] || options[:tag] || default_tag
+end
+
+def verify_ref!(ref)
+  # 인자 배열로 넘겨 shell을 거치지 않는다 — ref는 사용자 입력이고, -q라 없는 ref도 조용히 끝난다
+  found = system("git", "rev-parse", "-q", "--verify", "#{ref}^{commit}", out: File::NULL, err: File::NULL)
+  UI.user_error!("[tag 없음] #{ref}") unless found
+end
+
+def require_env!(name)
+  value = ENV[name]
+  UI.user_error!("[환경 없음] #{name}") if value.nil? || value.empty?
+  value
+end
+
+def load_credentials
+  path = File.expand_path(ENV["ARIADM_CREDENTIALS"] || "~/.config/ariadm/credentials.json")
+  UI.user_error!("[자격 정보 없음] #{path}") unless File.file?(path)
+  credentials = JSON.parse(File.read(path))
+  UI.user_error!("[자격 정보 오류] #{path}") unless credentials.is_a?(Hash)
+  credentials
+rescue JSON::ParserError
+  # ParserError 메시지에는 파일 내용 일부가 그대로 실린다 — 비밀번호 조각이 로그에 남지 않게 경로만 출력한다
+  UI.user_error!("[자격 정보 오류] #{path}")
+end
+
+def signing_env(android:)
+  missing = SIGNING_ENV_KEYS.keys.select { |key| android.nil? || android[key].to_s.empty? }
+  UI.user_error!("[자격 정보 부족] #{missing.join(", ")}") unless missing.empty?
+  SIGNING_ENV_KEYS.to_h do |key, env_name|
+    value = android[key].to_s
+    [env_name, key == "storeFile" ? File.expand_path(value) : value]
+  end
+end
+
+def find_apksigner
+  Dir.glob(File.join(ENV.fetch("ANDROID_HOME"), "build-tools", "*", "apksigner"))
+     .max_by { |path| File.basename(File.dirname(path)).split(/[.-]/).map(&:to_i) }
+end
+
+def assert_upload_signed!(apk:, apksigner:)
+  certs = sh(apksigner, "verify", "--print-certs", apk)
+  if certs.include?("CN=Android Debug")
+    UI.user_error!("[서명 오류] #{File.basename(apk)}이(가) Android Debug 인증서로 서명되었다")
+  end
+end
+
+def assert_version_code!(metadata_json:)
+  # 파일이 없으면 빈 Hash로 — 도구 버전에 따라 메타데이터 위치가 달라져도 역추적 대신 지정된 오류로 끝낸다
+  metadata = File.file?(metadata_json) ? JSON.parse(File.read(metadata_json)) : {}
+  version_code = metadata.dig("elements", 0, "versionCode")
+  unless version_code.to_s.match?(/\A\d{9}\z/)
+    UI.user_error!("[versionCode 오류] #{metadata_json}: #{version_code.inspect}")
+  end
+  version_code.to_i
+end
+
+def artifacts_dir(name)
+  File.join(REPO_ROOT, "build", "releases", name)
+end
+
+platform :android do
+  desc "tag 시점 소스를 upload key로 서명해 AAB·APK를 빌드한다"
+  lane :build do |options|
+    ref = resolve_ref(options)
+    verify_ref!(ref)
+    require_env!("ANDROID_HOME")
+    require_env!("JAVA_HOME")
+    gradle_env = signing_env(android: load_credentials["android"])
+    # tag:면 tag명, ref:면 short sha
+    name = options[:ref] ? sh("git", "rev-parse", "--short", ref, log: false).strip : ref
+    dir = artifacts_dir(name)
+    UI.message("빌드: #{ref} → #{dir}")
+
+    tmp = Dir.mktmpdir("ariadm-release-")
+    begin
+      # git archive는 cwd 아래 경로만 묶는다 — lane의 cwd는 fastlane/이라 -C로 repo root를 짚는다
+      sh("git -C #{REPO_ROOT.shellescape} archive #{ref.shellescape} | tar -x -C #{tmp.shellescape}")
+      # fastlane 2.242의 sh는 env 키워드를 조용히 무시한다. 앞자리 env Hash는 동작하지만 값을 로그에 찍는다 —
+      # 서명 값은 ENV로만 넘기고 명령 문자열에는 섞지 않는다
+      Fastlane::Helper.with_env_values(gradle_env) do
+        Dir.chdir(tmp) do
+          sh("mise exec -- pnpm install --frozen-lockfile")
+          # CI=1은 prebuild를 비대화형으로 만든다
+          Fastlane::Helper.with_env_values("CI" => "1") do
+            sh("mise exec -- pnpm exec expo prebuild --platform android --no-install")
+          end
+          sh("mise exec -- android/gradlew -p android bundleRelease assembleRelease")
+
+          apk_dir = File.join("android", "app", "build", "outputs", "apk", "release")
+          bundle_dir = File.join("android", "app", "build", "outputs", "bundle", "release")
+          apk = File.join(apk_dir, "app-release.apk")
+          # AGP는 output-metadata.json을 APK 옆에만 쓰고 AAB 폴더에는 .aab만 남긴다
+          # 같은 release variant라 versionCode는 APK 쪽 메타데이터와 같다
+          metadata = File.join(apk_dir, "output-metadata.json")
+          assert_upload_signed!(apk: apk, apksigner: find_apksigner)
+          assert_version_code!(metadata_json: metadata)
+
+          FileUtils.mkdir_p(dir)
+          [File.join(bundle_dir, "app-release.aab"), apk, metadata].each { |file| FileUtils.cp(file, dir) }
+        end
+      end
+    ensure
+      FileUtils.remove_entry(tmp)
+    end
+    UI.success("빌드 완료: #{dir}")
+  end
+end

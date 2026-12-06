@@ -69,3 +69,4 @@ coverage/
 
 # --- Release 빌드 산출물 (xcarchive·ipa·payload) ---
 build/
+fastlane/report.xml
