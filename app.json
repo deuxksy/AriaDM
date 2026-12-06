@@ -37,6 +37,7 @@
     "plugins": [
       "./plugins/withNoApsEnvironment",
       "./plugins/withDevSigning",
+      "./plugins/withAndroidReleaseSigning",
       "./plugins/withCleartextHttp",
       "expo-router",
       "expo-notifications",
