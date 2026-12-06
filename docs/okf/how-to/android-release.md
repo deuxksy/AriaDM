@@ -105,7 +105,7 @@ chmod 600 ~/.config/ariadm/credentials.json ~/.config/ariadm/google-play-service
 - Gradle 캐시가 따뜻하면 약 4~5분(기준 머신 기준). 새 기계의 첫 빌드는 더 길다
 - 산출물 `build/releases/<tag>/` — `app-release.aab`, `app-release.apk`, `output-metadata.json` (`build/`은 gitignore 대상)
 - 서명과 versionCode 확인은 APK로 한다 — 서명은 `apksigner`, versionCode는 APK 옆의 `output-metadata.json`(AAB 옆에는 없다). Play에 올라가는 AAB는 같은 빌드의 산출물이고 따로 검증하지 않는다
-- 분리 실행: `mise run release:build tag:<tag>` → `mise run release:upload tag:<tag>`. 트랙은 기본 `internal`이고 `track:<track>`으로 바꾼다. tag 전 검증은 `mise run release:build ref:<commit>` — `upload`·`publish`는 `ref:`를 받지 않는다
+- 분리 실행: `mise run release:build tag:<tag>` → `mise run release:upload tag:<tag>`. 트랙은 기본 `internal`이고 `track:<track>`으로 바꾼다. 이미 올라간 빌드를 다른 트랙으로 옮길 때는 `mise run release:upload tag:<tag> promote_from:<트랙> version_code:<versionCode>`를 쓴다. tag 전 검증은 `mise run release:build ref:<commit>` — `upload`·`publish`는 `ref:`를 받지 않는다
 - 업로드 전에 흐름을 확인하려면 `validate_only:true` dry-run — [문제 해결](#문제-해결) 참고
 
 ## 스토어 메타데이터
@@ -166,6 +166,8 @@ lane은 원인을 `[접두] 메시지` 형태로 출력하고 즉시 멈춘다. 
 | `Google Api Error: Invalid request - The caller does not have permission` | service account가 Play Console에 초대되지 않았거나 앱 권한이 없다 | [service account 준비](#service-account-준비)대로 초대하고 몇 분 뒤 다시 실행한다 |
 | `Could not find release for version code '' to update changelog` | supply 2.242가 빌드 없이 메타데이터만 올릴 때 release를 찾을 `version_code`를 요구한다 | `supply`를 직접 부르지 않고 `mise run release:metadata`를 쓴다 — lane이 트랙의 최신 빌드 번호를 넘긴다 |
 | `Only releases with status draft may be created on draft app` | 초안 상태 앱(첫 심사 통과 전)의 프로덕션 트랙에 `completed` 출시를 만들려 했다 | `release_status:draft`를 붙여 올리고 Play Console에서 검토를 제출한다 |
+| `Version code <n> has already been used` | 이미 올라간 빌드를 다시 올렸다 | `promote_from:<트랙> version_code:<n>`으로 트랙을 옮긴다 |
+| `A change was made to the application outside of this Edit, please create a new edit` | lane이 edit를 연 뒤 Play Console 등에서 앱이 변경됐다 | Console 작업을 멈추고 다시 실행한다(2026-12-07 실측: 재실행으로 성공) |
 
 ### Could not establish a connection to Google Play Store
 
