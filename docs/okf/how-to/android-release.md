@@ -4,6 +4,8 @@
 > **Type**: How-to guide
 > **목적**: upload key로 서명한 AAB를 fastlane으로 빌드해 Google Play internal 트랙에 올리기까지 — 사전 준비, 첫 수동 업로드, 이후 release 절차, 기기 운용
 
+## 목차
+
 - [전제 조건](#전제-조건)
 - [첫 업로드 (Play Console 수동)](#첫-업로드-play-console-수동)
 - [이후 release 절차](#이후-release-절차)
