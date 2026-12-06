@@ -42,3 +42,13 @@ describe('website/privacy 페이지', () => {
     expect(html).toContain('href="mailto:support@zetlabs.net"');
   });
 });
+
+describe('website/index 홈페이지', () => {
+  const html = read('index.html');
+
+  test('footer에 privacy 페이지 링크가 있다', () => {
+    const footer = html.slice(html.indexOf('<footer>'), html.indexOf('</footer>'));
+    expect(footer).toContain('<a href="/privacy/" data-ko="개인정보처리방침">Privacy Policy</a>');
+    expect(missingLocalRefs(footer, 'index.html')).toEqual([]);
+  });
+});
