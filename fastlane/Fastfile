@@ -6,6 +6,11 @@ require "tmpdir"
 
 default_platform(:android)
 
+# fastlane은 lane이 끝날 때마다 fastlane/README.md를 다시 써서 작업 트리를 더럽힌다 — lane 설명은 이 파일과 docs/okf/가 담당한다
+before_all do
+  skip_docs
+end
+
 # lane은 fastlane/ 디렉터리를 cwd로 실행된다 — 산출물 경로는 cwd가 아니라 Fastfile 위치를 기준으로 잡는다
 REPO_ROOT = File.expand_path("..", __dir__)
 
