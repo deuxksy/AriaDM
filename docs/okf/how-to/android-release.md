@@ -115,7 +115,7 @@ chmod 600 ~/.config/ariadm/credentials.json ~/.config/ariadm/google-play-service
 ```text
 fastlane/metadata/android/
   en-US/
-    title.txt, short_description.txt, full_description.txt
+    title.txt, short_description.txt, full_description.txt, changelogs/default.txt
     images/icon.png, images/featureGraphic.png
     images/phoneScreenshots/*.png
   ko-KR/, zh-CN/, ja-JP/   같은 구조
@@ -126,7 +126,7 @@ fastlane/metadata/android/
 - `__tests__/storeMetadata.test.js`(`pnpm test`)가 글자 수(앱 이름 30자, 간단한 설명 80자, 자세한 설명 4,000자)와 이미지 규격을 검증한다
 - 흐름만 확인하려면 `mise run release:metadata validate_only:true`
 - release 인자 없이 실행하면 트랙(기본 `internal`)의 최신 빌드에 붙여 올린다. 다른 빌드나 트랙은 `version_code:<n>`, `track:<track>`으로 지정한다
-- change log는 올리지 않는다 — notes의 Source of Truth는 GitHub Release다
+- 출시 노트는 언어별 `changelogs/default.txt`(500자 이내)에 쓰고 release마다 갱신한다 — 한국어, 영어, 중국어, 일본어 순으로 관리한다. GitHub Release notes와는 별개다. 초안 상태 앱의 프로덕션 draft에 넣을 때는 `mise run release:metadata track:production version_code:<n>`
 - supply는 로컬에 없는 스크린샷을 Play에서 지운다(기본 동작). 스크린샷을 유지하려면 로컬 폴더에 파일을 남겨 둔다
 
 ## 기기 운용
