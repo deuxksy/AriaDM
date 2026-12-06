@@ -63,6 +63,15 @@ def signing_env(android:)
   end
 end
 
+# service account JSON은 경로만 다룬다 — 내용(private key)은 supply가 파일에서 직접 읽는다
+def require_google_play_credentials!(credentials:)
+  key = credentials.dig("googlePlay", "jsonKey")
+  UI.user_error!("[자격 정보 부족] googlePlay.jsonKey") if key.nil? || key.to_s.empty?
+  path = File.expand_path(key)
+  UI.user_error!("[자격 정보 부족] googlePlay.jsonKey 파일이 없다: #{path}") unless File.file?(path)
+  path
+end
+
 def find_apksigner
   Dir.glob(File.join(ENV.fetch("ANDROID_HOME"), "build-tools", "*", "apksigner"))
      .max_by { |path| File.basename(File.dirname(path)).split(/[.-]/).map(&:to_i) }
@@ -134,5 +143,38 @@ platform :android do
       FileUtils.remove_entry(tmp)
     end
     UI.success("빌드 완료: #{dir}")
+  end
+
+  desc "tag 빌드 산출물의 서명을 확인해 AAB를 Play internal 트랙에 올린다"
+  lane :upload do |options|
+    UI.user_error!("[ref 불가] ref는 release:build 전용이다: #{options[:ref]}") if options[:ref]
+    tag = options[:tag] || default_tag
+    verify_ref!(tag)
+    require_env!("ANDROID_HOME")
+    json_key = require_google_play_credentials!(credentials: load_credentials)
+    dir = artifacts_dir(tag)
+    aab = File.join(dir, "app-release.aab")
+    apk = File.join(dir, "app-release.apk")
+    missing = [aab, apk].reject { |file| File.file?(file) }
+    UI.user_error!("[산출물 없음] #{dir} — #{missing.map { |file| File.basename(file) }.join(", ")}") unless missing.empty?
+    # Play에 올라가는 파일은 AAB, 서명 확인은 같은 release variant의 APK로 한다
+    assert_upload_signed!(apk: apk, apksigner: find_apksigner)
+    # 이 action은 실패해도 lane을 멈추지 않는다(오류 로그만) — 잘못된 키면 supply가 인증 단계에서 멈춘다
+    validate_play_store_json_key(json_key: json_key)
+    supply(
+      aab: aab, package_name: "com.zzizily.ariadm", json_key: json_key,
+      track: "internal", release_status: "completed",
+      skip_upload_metadata: true, skip_upload_changelogs: true,
+      skip_upload_images: true, skip_upload_screenshots: true,
+      validate_only: options[:validate_only] || false,
+    )
+  end
+
+  desc "빌드한 뒤 AAB를 Play internal 트랙에 올린다"
+  lane :release do |options|
+    # build는 ref를 받으므로 빌드 전에 막는다
+    UI.user_error!("[ref 불가] ref는 release:build 전용이다: #{options[:ref]}") if options[:ref]
+    build(options)
+    upload(options)
   end
 end
