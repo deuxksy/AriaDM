@@ -1,0 +1,198 @@
+# Android 출시 lane — 직접 부르지 않고 mise.toml의 release:* task가 감싼다
+require "fileutils"
+require "json"
+require "shellwords"
+require "tmpdir"
+
+default_platform(:android)
+
+# fastlane은 lane이 끝날 때마다 fastlane/README.md를 다시 써서 작업 트리를 더럽힌다 — lane 설명은 이 파일과 docs/okf/가 담당한다
+before_all do
+  skip_docs
+end
+
+# lane은 fastlane/ 디렉터리를 cwd로 실행된다 — 산출물 경로는 cwd가 아니라 Fastfile 위치를 기준으로 잡는다
+REPO_ROOT = File.expand_path("..", __dir__)
+
+# credentials.json 키 → Gradle 속성 환경변수. Gradle은 ORG_GRADLE_PROJECT_<이름>을 project property로 바꾼다
+# (plugins/withAndroidReleaseSigning.js가 ARIADM_UPLOAD_* 이름을 읽는다)
+SIGNING_ENV_KEYS = {
+  "storeFile" => "ORG_GRADLE_PROJECT_ARIADM_UPLOAD_STORE_FILE",
+  "storePassword" => "ORG_GRADLE_PROJECT_ARIADM_UPLOAD_STORE_PASSWORD",
+  "keyAlias" => "ORG_GRADLE_PROJECT_ARIADM_UPLOAD_KEY_ALIAS",
+  "keyPassword" => "ORG_GRADLE_PROJECT_ARIADM_UPLOAD_KEY_PASSWORD",
+}.freeze
+
+def default_tag
+  "v#{JSON.parse(File.read(File.join(REPO_ROOT, "package.json")))["version"]}"
+end
+
+def resolve_ref(options)
+  options[:ref] || options[:tag] || default_tag
+end
+
+def verify_ref!(ref)
+  # 인자 배열로 넘겨 shell을 거치지 않는다 — ref는 사용자 입력이고, -q라 없는 ref도 조용히 끝난다
+  found = system("git", "rev-parse", "-q", "--verify", "#{ref}^{commit}", out: File::NULL, err: File::NULL)
+  UI.user_error!("[tag 없음] #{ref}") unless found
+end
+
+# upload·release는 스토어 경로라 tag여야 한다 — verify_ref!는 branch·commit도 통과시킨다
+def verify_tag!(tag)
+  # 인자 배열로 넘겨 shell을 거치지 않는다 — tag는 사용자 입력이다
+  found = system("git", "rev-parse", "-q", "--verify", "refs/tags/#{tag}^{commit}", out: File::NULL, err: File::NULL)
+  UI.user_error!("[tag 없음] #{tag} — tag가 아닙니다(refs/tags에 없음)") unless found
+end
+
+def require_env!(name)
+  value = ENV[name]
+  UI.user_error!("[환경 없음] #{name}") if value.nil? || value.empty?
+  value
+end
+
+def load_credentials
+  path = File.expand_path(ENV["ARIADM_CREDENTIALS"] || "~/.config/ariadm/credentials.json")
+  UI.user_error!("[자격 정보 없음] #{path}") unless File.file?(path)
+  credentials = JSON.parse(File.read(path))
+  UI.user_error!("[자격 정보 오류] #{path}") unless credentials.is_a?(Hash)
+  credentials
+rescue JSON::ParserError
+  # ParserError 메시지에는 파일 내용 일부가 그대로 실린다 — 비밀번호 조각이 로그에 남지 않게 경로만 출력한다
+  UI.user_error!("[자격 정보 오류] #{path}")
+end
+
+def signing_env(android:)
+  missing = SIGNING_ENV_KEYS.keys.select { |key| android.nil? || android[key].to_s.empty? }
+  UI.user_error!("[자격 정보 부족] #{missing.join(", ")}") unless missing.empty?
+  SIGNING_ENV_KEYS.to_h do |key, env_name|
+    value = android[key].to_s
+    [env_name, key == "storeFile" ? File.expand_path(value) : value]
+  end
+end
+
+# service account JSON은 경로만 다룬다 — 내용(private key)은 supply가 파일에서 직접 읽는다
+def require_google_play_credentials!(credentials:)
+  google_play = credentials["googlePlay"]
+  # googlePlay가 Hash가 아니면 dig가 TypeError로 죽는다 — 비어 있는 것과 같이 취급한다
+  key = google_play.is_a?(Hash) ? google_play["jsonKey"] : nil
+  UI.user_error!("[자격 정보 부족] googlePlay.jsonKey") if key.nil? || key.to_s.empty?
+  path = File.expand_path(key)
+  UI.user_error!("[자격 정보 부족] googlePlay.jsonKey 파일이 없다: #{path}") unless File.file?(path)
+  path
+end
+
+# preview build-tools(-rc, -preview)의 apksigner는 안정 버전과 동작이 다를 수 있다 — 점으로 이어진 버전만 후보로 삼는다
+def find_apksigner
+  stable = Dir.glob(File.join(ENV.fetch("ANDROID_HOME"), "build-tools", "*", "apksigner"))
+              .select { |path| File.basename(File.dirname(path)).match?(/\A\d+(\.\d+)*\z/) }
+  apksigner = stable.max_by { |path| File.basename(File.dirname(path)).split(".").map(&:to_i) }
+  UI.user_error!("[환경 없음] ANDROID_HOME/build-tools 아래에 안정 버전 apksigner를 찾을 수 없습니다") unless apksigner
+  apksigner
+end
+
+def assert_upload_signed!(apk:, apksigner:)
+  certs = sh(apksigner, "verify", "--print-certs", apk)
+  if certs.include?("CN=Android Debug")
+    UI.user_error!("[서명 오류] #{File.basename(apk)}이(가) Android Debug 인증서로 서명되었다")
+  end
+end
+
+def assert_version_code!(metadata_json:)
+  # 파일이 없으면 빈 Hash로 — 도구 버전에 따라 메타데이터 위치가 달라져도 역추적 대신 지정된 오류로 끝낸다
+  metadata = File.file?(metadata_json) ? JSON.parse(File.read(metadata_json)) : {}
+  version_code = metadata.dig("elements", 0, "versionCode")
+  unless version_code.to_s.match?(/\A\d{9}\z/)
+    UI.user_error!("[versionCode 오류] #{metadata_json}: #{version_code.inspect}")
+  end
+  version_code.to_i
+end
+
+def artifacts_dir(name)
+  File.join(REPO_ROOT, "build", "releases", name)
+end
+
+platform :android do
+  desc "tag 시점 소스를 upload key로 서명해 AAB·APK를 빌드한다"
+  lane :build do |options|
+    ref = resolve_ref(options)
+    verify_ref!(ref)
+    require_env!("ANDROID_HOME")
+    require_env!("JAVA_HOME")
+    gradle_env = signing_env(android: load_credentials["android"])
+    # tag:면 tag명, ref:면 short sha
+    name = options[:ref] ? sh("git", "rev-parse", "--short", ref, log: false).strip : ref
+    dir = artifacts_dir(name)
+    UI.message("빌드: #{ref} → #{dir}")
+
+    tmp = Dir.mktmpdir("ariadm-release-")
+    begin
+      # git archive는 cwd 아래 경로만 묶는다 — lane의 cwd는 fastlane/이라 -C로 repo root를 짚는다
+      sh("git -C #{REPO_ROOT.shellescape} archive #{ref.shellescape} | tar -x -C #{tmp.shellescape}")
+      # fastlane 2.242의 sh는 env 키워드를 조용히 무시한다. 앞자리 env Hash는 동작하지만 값을 로그에 찍는다 —
+      # 서명 값은 ENV로만 넘기고 명령 문자열에는 섞지 않는다
+      Fastlane::Helper.with_env_values(gradle_env) do
+        Dir.chdir(tmp) do
+          sh("mise exec -- pnpm install --frozen-lockfile")
+          # CI=1은 prebuild를 비대화형으로 만든다
+          Fastlane::Helper.with_env_values("CI" => "1") do
+            sh("mise exec -- pnpm exec expo prebuild --platform android --no-install")
+          end
+          sh("mise exec -- android/gradlew -p android bundleRelease assembleRelease")
+
+          apk_dir = File.join("android", "app", "build", "outputs", "apk", "release")
+          bundle_dir = File.join("android", "app", "build", "outputs", "bundle", "release")
+          apk = File.join(apk_dir, "app-release.apk")
+          # AGP는 output-metadata.json을 APK 옆에만 쓰고 AAB 폴더에는 .aab만 남긴다
+          # 같은 release variant라 versionCode는 APK 쪽 메타데이터와 같다
+          metadata = File.join(apk_dir, "output-metadata.json")
+          assert_upload_signed!(apk: apk, apksigner: find_apksigner)
+          assert_version_code!(metadata_json: metadata)
+
+          FileUtils.mkdir_p(dir)
+          [File.join(bundle_dir, "app-release.aab"), apk, metadata].each { |file| FileUtils.cp(file, dir) }
+        end
+      end
+    ensure
+      FileUtils.remove_entry(tmp)
+    end
+    UI.success("빌드 완료: #{dir}")
+  end
+
+  desc "tag 빌드 산출물의 서명을 확인해 AAB를 Play internal 트랙에 올린다"
+  lane :upload do |options|
+    UI.user_error!("[ref 불가] ref는 release:build 전용이다: #{options[:ref]}") if options[:ref]
+    tag = options[:tag] || default_tag
+    verify_ref!(tag)
+    verify_tag!(tag)
+    require_env!("ANDROID_HOME")
+    # apksigner가 Java를 쓴다
+    require_env!("JAVA_HOME")
+    json_key = require_google_play_credentials!(credentials: load_credentials)
+    dir = artifacts_dir(tag)
+    aab = File.join(dir, "app-release.aab")
+    apk = File.join(dir, "app-release.apk")
+    missing = [aab, apk].reject { |file| File.file?(file) }
+    UI.user_error!("[산출물 없음] #{dir} — #{missing.map { |file| File.basename(file) }.join(", ")}") unless missing.empty?
+    # Play에 올라가는 파일은 AAB, 서명 확인은 같은 release variant의 APK로 한다
+    assert_upload_signed!(apk: apk, apksigner: find_apksigner)
+    # 이 action은 실패해도 lane을 멈추지 않는다(오류 로그만) — 잘못된 키면 supply가 인증 단계에서 멈춘다
+    validate_play_store_json_key(json_key: json_key)
+    supply(
+      aab: aab, package_name: "com.zzizily.ariadm", json_key: json_key,
+      track: "internal", release_status: "completed",
+      skip_upload_metadata: true, skip_upload_changelogs: true,
+      skip_upload_images: true, skip_upload_screenshots: true,
+      validate_only: options[:validate_only] || false,
+    )
+  end
+
+  desc "빌드한 뒤 AAB를 Play internal 트랙에 올린다"
+  lane :release do |options|
+    # build는 ref를 받으므로 빌드 전에 막는다
+    UI.user_error!("[ref 불가] ref는 release:build 전용이다: #{options[:ref]}") if options[:ref]
+    # 빌드는 수 분 걸린다 — tag가 아니면 빌드 전에 멈춘다
+    verify_tag!(options[:tag] || default_tag)
+    build(options)
+    upload(options)
+  end
+end

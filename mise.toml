@@ -19,3 +19,15 @@ run = "android/gradlew -p android assembleRelease"
 description = "Android App Bundle(AAB) 빌드 — Play 업로드용, prebuild 포함"
 depends = ["android:prebuild"]
 run = "android/gradlew -p android bundleRelease"
+
+[tasks."release:build"]
+description = "tag 시점 소스를 upload key로 서명해 AAB·APK 빌드 — fastlane android build"
+run = "fastlane android build"
+
+[tasks."release:upload"]
+description = "산출 AAB를 Play internal 트랙에 업로드 — fastlane android upload"
+run = "fastlane android upload"
+
+[tasks."release:publish"]
+description = "빌드 뒤 Play internal 트랙에 업로드 — fastlane android release"
+run = "fastlane android release"
