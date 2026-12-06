@@ -1,0 +1,44 @@
+const fs = require('fs');
+const path = require('path');
+
+const WEBSITE = path.join(__dirname, '..', 'website');
+const read = (rel) => fs.readFileSync(path.join(WEBSITE, rel), 'utf8');
+
+// href·src를 website/ 아래 실제 파일로 풀어 존재하지 않는 것만 돌려준다 (외부 URL·mailto·#앵커 제외)
+const missingLocalRefs = (html, from) =>
+  [...html.matchAll(/(?:href|src)="([^"]+)"/g)]
+    .map((m) => m[1])
+    .filter((url) => !/^(https?:|mailto:|#)/.test(url))
+    .filter((url) => {
+      const clean = url.split(/[?#]/)[0];
+      const target = clean.startsWith('/')
+        ? path.join(WEBSITE, clean)
+        : path.resolve(path.dirname(path.join(WEBSITE, from)), clean);
+      const file = clean.endsWith('/') ? path.join(target, 'index.html') : target;
+      return !fs.existsSync(file);
+    });
+
+describe('website/privacy 페이지', () => {
+  const html = read('privacy/index.html');
+
+  test('로컬 리소스와 내부 링크가 가리키는 파일이 있다', () => {
+    expect(missingLocalRefs(html, 'privacy/index.html')).toEqual([]);
+  });
+
+  test('언어 토글이 동작하려면 #lang-toggle이 있어야 한다', () => {
+    expect(html).toMatch(/<button[^>]*id="lang-toggle"/);
+  });
+
+  test('본문 문단·항목·제목은 비어 있지 않은 data-ko를 갖고 하위 태그가 없다', () => {
+    const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+    const tags = [...main.matchAll(/<(p|li|h1|h2)\b([^>]*)>/g)];
+    const textOnly = [...main.matchAll(/<(p|li|h1|h2)\b([^>]*)>([^<]+)<\/\1>/g)];
+    expect(tags).toHaveLength(textOnly.length);
+    tags.forEach(([, , attrs]) => expect(attrs).toMatch(/\bdata-ko="[^"]+"/));
+  });
+
+  test('운영자와 문의 이메일이 있다', () => {
+    expect(html).toContain('ZetLabs');
+    expect(html).toContain('href="mailto:support@zetlabs.net"');
+  });
+});

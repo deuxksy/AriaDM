@@ -133,3 +133,15 @@ footer {
   .cards, .store-cards { grid-template-columns: 1fr; }
   section { padding: 48px 20px; }
 }
+
+/* ---- Privacy (문서형 페이지) ---- */
+.policy { max-width: 760px; }
+.policy h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -0.02em; }
+.policy .meta { color: var(--muted); font-size: 14px; margin-top: 8px; }
+.policy h2 { font-size: 20px; font-weight: 700; margin: 40px 0 8px; }
+.policy p, .policy li { font-size: 16px; }
+.policy p + p { margin-top: 12px; }
+.policy ul { margin: 8px 0 0 20px; }
+.policy li + li { margin-top: 4px; }
+.policy a { text-decoration: underline; }
+.policy address { font-style: normal; margin-top: 8px; }
