@@ -42,6 +42,15 @@
 - NDK 빌드 실패 `CXX1101) NDK ... did not have a source.properties file` — ndk 디렉토리가 비어 있는 것. `sdkmanager --install "ndk;27.1.12297006"`로 재설치
 - Expo 57은 app.json `usesCleartextTraffic` 키 미지원(조용히 무시) — http RPC 허용은 `plugins/withCleartextHttp.js`가 manifest에 주입
 
+## Android 출시 (fastlane)
+
+- `mise run release:build [tag:<tag> | ref:<commit>]` — tag 시점 소스를 upload key로 서명해 AAB·APK 빌드. 산출물 `build/releases/<tag>/`(`app-release.aab`·`app-release.apk`·`output-metadata.json`)
+- `mise run release:upload tag:<tag> [validate_only:true]` — 산출 AAB를 Play internal 트랙에 업로드. `mise run release:publish [tag:<tag>]` — build 뒤 upload. `tag:` 생략 시 `v<package.json version>`
+- `android:release`는 로컬 APK(debug 서명), `release:*`은 스토어 배포(upload 서명) — 역할이 다르다
+- `ANDROID_HOME`을 먼저 export한다(brew: `/opt/homebrew/share/android-commandlinetools`). `JAVA_HOME`은 mise가 주입한다
+- 서명은 `plugins/withAndroidReleaseSigning.js`가 주입한다 — `ARIADM_UPLOAD_*` 속성이 없으면 debug 서명으로 돌아간다. 자격 정보는 repo 밖 `~/.config/ariadm/credentials.json`에만 둔다
+- 절차(키 생성·첫 수동 업로드·release 흐름·문제 해결)는 [Android 출시 가이드](../docs/okf/how-to/android-release.md) 참고 — 여기 적지 않는다
+
 ## 컨벤션
 
 - 주석·커밋 메시지 한국어, Conventional Commits (type은 영어, 설명은 한국어)
