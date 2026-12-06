@@ -54,6 +54,9 @@ const injectReleaseBuildTypeBranch = (contents) => {
   if (releaseBlock.includes('signingConfig signingConfigs.release')) {
     return contents;
   }
+  if (!releaseBlock.includes(DEBUG_SIGNING_LINE)) {
+    throw new Error('[withAndroidReleaseSigning] buildTypes의 release 블록에서 signingConfig signingConfigs.debug 줄을 찾지 못했습니다');
+  }
   return (
     contents.slice(0, start) + releaseBlock.replace(DEBUG_SIGNING_LINE, RELEASE_BUILD_TYPE_SIGNING) + contents.slice(end)
   );

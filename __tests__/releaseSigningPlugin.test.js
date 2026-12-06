@@ -71,3 +71,11 @@ test('anchor를 못 찾으면 오류낸다', () => {
   expect(() => applyReleaseSigning(TEMPLATE.replace('    signingConfigs {\n', ''))).toThrow(/signingConfigs/);
   expect(() => applyReleaseSigning(TEMPLATE.replace('        release {\n', '        deploy {\n'))).toThrow(/release/);
 });
+
+test('release 블록에 debug 서명 줄이 없으면 오류낸다', () => {
+  const noDebugSigningLine = TEMPLATE.replace(
+    '            signingConfig signingConfigs.debug\n            minifyEnabled',
+    '            minifyEnabled',
+  );
+  expect(() => applyReleaseSigning(noDebugSigningLine)).toThrow(/signingConfig signingConfigs\.debug/);
+});
