@@ -114,6 +114,7 @@ section h2 { font-size: clamp(24px, 4vw, 34px); font-weight: 800; letter-spacing
   color: var(--accent); background: rgba(76, 158, 255, 0.1);
   border-radius: 999px; padding: 4px 12px; margin-bottom: 12px;
 }
+.store-card .btn { margin-bottom: 12px; }
 .store-card p:not(.badge) { color: var(--muted); font-size: 14px; }
 #download .btn { margin-top: 8px; }
 

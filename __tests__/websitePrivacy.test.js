@@ -63,4 +63,11 @@ describe('website/index 홈페이지', () => {
     expect(footer).toContain('<a href="/privacy/" data-ko="개인정보처리방침">Privacy Policy</a>');
     expect(missingLocalRefs(footer, 'index.html')).toEqual([]);
   });
+
+  test('Download 섹션 Android card가 Google Play 등록 페이지로 연결한다', () => {
+    const start = html.indexOf('<h3>Android</h3>');
+    const card = html.slice(start, html.indexOf('</article>', start));
+    const hrefs = [...card.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
+    expect(hrefs).toContain('https://play.google.com/store/apps/details?id=com.zzizily.ariadm');
+  });
 });
