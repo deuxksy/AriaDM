@@ -13,7 +13,7 @@ aria2 원격 제어 모바일 앱 (Android/iOS). React Native + Expo 단일 코�
 
 ## 프로젝트 정보
 
-- 최신 버전: [Releases](https://github.com/deuxksy/AriaDM/releases) · [웹사이트](https://ariadm.zzizily.com)
+- 최신 버전: [Releases](https://github.com/deuxksy/AriaDM/releases) · [Google Play](https://play.google.com/store/apps/details?id=com.zzizily.ariadm) · [웹사이트](https://ariadm.zzizily.com)
 - 스토어 등록명: AriaDM — aria2 Download Manager
 - 라이선스: [MIT](LICENSE) · 오픈소스 + Freemium
 - Roadmap: [ROADMAP.md](ROADMAP.md) — 무료(Aria2-Explorer 수준) / Pro(그 이상) 경계 확정
