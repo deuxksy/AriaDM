@@ -112,10 +112,12 @@ section h2 { font-size: clamp(24px, 4vw, 34px); font-weight: 800; letter-spacing
 .store-card .badge {
   display: inline-block; font-size: 13px; font-weight: 600;
   color: var(--accent); background: rgba(76, 158, 255, 0.1);
-  border-radius: 999px; padding: 4px 12px; margin-bottom: 12px;
+  border-radius: 999px; padding: 4px 12px;
 }
-.store-card .btn { margin-bottom: 12px; }
-.store-card p:not(.badge) { color: var(--muted); font-size: 14px; }
+.play-badge { display: inline-block; margin-top: 8px; }
+.play-badge img { width: auto; height: 60px; }
+/* 언어별 badge — main.js가 html lang을 바꾼다 */
+html[lang="ko"] .lang-en, html:not([lang="ko"]) .lang-ko { display: none; }
 #download .btn { margin-top: 8px; }
 
 /* ---- Open Source ---- */
